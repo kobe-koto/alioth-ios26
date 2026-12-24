@@ -1,6 +1,6 @@
 # Alioth Phase 1 status
 
-**Phase 1 groundwork only. No Alioth XNU image, device boot, or Phase 1 acceptance has happened.**
+**Phase 1 groundwork only. No device kernel boot, SpringBoard, or Phase 1 acceptance has happened.**
 Phase 0 remains the only passed gate; its device-specific evidence is in
 [`alioth-phase0-probe.md`](alioth-phase0-probe.md).
 
@@ -19,11 +19,19 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   cryptex starts at logical byte 9,758,048,256. There is no padding between
   them. The tail after the cryptex is zeros.
 - The Linux IIG stop is cleared for the pinned k60pro tree only. GitHub Actions
-  run `51579795997` completed successfully and uploaded
-  `mach.development.bcm2837`, a Mach-O arm64 executable whose version string is
-  `Darwin Kernel Version 25.6.0` and which contains `IOExtensiblePaniclog`. It
-  has no `iPhone18,3`, `V57AP`, or `t8150` identity. It was not written to the
-  phone and must not be booted.
+  run `51579795997` completed successfully and uploaded the un-overlaid
+  `mach.development.bcm2837` toolchain proof (`IOExtensiblePaniclog`, no V57
+  identity). It must not be booted. Run `51612238670`
+  (https://github.com/kobe-koto/alioth-ios26/actions/runs/51612238670) then
+  linked the Alioth overlay of the same tree: Mach-O arm64
+  `mach.development.bcm2837`, 20,113,232 bytes, SHA-256
+  `ad28c0e258632f58a8ca608ab8d6ebe52c7ac31435e83a5a6e5b8c78e1635a3e`, Darwin
+  25.6.0 / `xnu-12377.121.6`, with `IOExtensiblePaniclog`, `V57AP`,
+  `iPhone18,3`, `t8150`, and `redwood_ufs`. No `iPhone10,3` / `D22` / `t8015`.
+  The k60pro build still uses `MACHINE=BCM2837`; this is not a flash target.
+  Parser strings `gpu=` / `touchscreen=` / `adreno` remain in the image — do
+  not pass those boot args. Host-packed run payload is `ufs=2` only. GPT still
+  matches the Phase 0 baseline. The overlay kernel has not been started.
 - On the Phase 0 phone, GPIO 33 is the live `fts_reset_gpio` output and GPIO 39
   is the live edge-triggered `fts_ts` IRQ. Mux, drive, and bias were not read:
   this kernel has neither debugfs nor a `/dev/mem` driver. No register write or
@@ -45,8 +53,7 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   `darwin alias ios_os, read only`; probe was OKAY. The loader DT no longer
   presents iPhone10,3 / t8015 / chip-id 0x8015. It adds `fbwidth=1125 fbheight=2436`
   and `/arm-io alioth=1`. Android came back, the DSU stayed disabled, slot `_a`,
-  and the GPT baseline still matches. No kernel was started. There is still no
-  Alioth xnu-12377 image.
+  and the GPT baseline still matches. No kernel was started.
 
 ## Kernel baseline
 
@@ -64,9 +71,9 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   `/arm-io alioth=1`) gates those paths. `tools/alioth_xnu_overlay.sh`
   inserts that guard and the V57 `pe_init` apply into an applied tree.
   `.github/workflows/build-alioth-xnu-12377.yml` runs on macos-15-intel.
-  Run `51608462742` reached Build XNU and failed compiling `pe_init.c`
-  because `alioth_identity.h` called `strstr`, which pexpert does not
-  provide. The header now scans with `memcmp`. The k30pro
+  Run `51608462742` failed compiling `pe_init.c` on `strstr`. The header
+  now scans with `memcmp`. Run `51612238670` linked the overlay kernel.
+  Do not flash it. Do not boot the un-overlaid proof image. The k30pro
   `k30pro-ios26-core-fixes.patch` does not apply to this tree (missing
   `bsd/dev/star/*`; `kern_exec.c` and `sleh.c` contexts differ). Do not force it.
   Do not boot this tree's BCM2837 artifact or an unmodified socrates kernel.
@@ -74,7 +81,8 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   1125×2436 framebuffer rewrite; `alioth_dsu_root.h` parses `dsu_vol=` and names
   `ufs_ios_os`. Host tests pass. `tools/alioth_pe_identity.py` inserts the apply into
   a copy of `pe_init.c` without `strstr`. Neither header is
-  in `bsd/conf/files`. There is still no linked Alioth xnu-12377 image.
+  in `bsd/conf/files`. The overlay kernel is linked; it has not been
+  started on the phone.
   `alioth_touch.c` is still a standalone report parser, not an XNU SPI driver.
 
 ## Touch protocol evidence
