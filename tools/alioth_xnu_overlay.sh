@@ -26,5 +26,6 @@ if [ -n "$REPO" ]; then
       fi
     done
   done
+  python3 -B "$REPO/tools/k60pro/prepare_kernel_provenance.py" --repo "$REPO" --tree "$SRC" --record-tree
 fi
 echo "alioth_xnu_overlay.sh: identity and legacy guard applied in $SRC"
