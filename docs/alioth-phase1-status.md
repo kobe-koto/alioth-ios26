@@ -63,16 +63,17 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   boot that kernel until an Alioth discriminator (`chip-id 0x8150` or
   `/arm-io alioth=1`) gates those paths. `tools/alioth_xnu_overlay.sh`
   inserts that guard and the V57 `pe_init` apply into an applied tree.
-  `.github/workflows/build-alioth-xnu-12377.yml` is the macOS runner entry
-  for that overlay; it is not on the default branch until it is pushed, so
-  it cannot be dispatched yet. The k30pro
+  `.github/workflows/build-alioth-xnu-12377.yml` runs on macos-15-intel.
+  Run `51608462742` reached Build XNU and failed compiling `pe_init.c`
+  because `alioth_identity.h` called `strstr`, which pexpert does not
+  provide. The header now scans with `memcmp`. The k30pro
   `k30pro-ios26-core-fixes.patch` does not apply to this tree (missing
   `bsd/dev/star/*`; `kern_exec.c` and `sleh.c` contexts differ). Do not force it.
   Do not boot this tree's BCM2837 artifact or an unmodified socrates kernel.
 - `kernel/bsd/dev/alioth/alioth_identity.h` holds the locked V57 identity and
   1125×2436 framebuffer rewrite; `alioth_dsu_root.h` parses `dsu_vol=` and names
-  `ufs_ios_os`. Host tests pass. `tools/alioth_pe_identity.py` can insert the
-  apply into a copy of `pe_init.c`; it does not compile XNU. Neither header is
+  `ufs_ios_os`. Host tests pass. `tools/alioth_pe_identity.py` inserts the apply into
+  a copy of `pe_init.c` without `strstr`. Neither header is
   in `bsd/conf/files`. There is still no linked Alioth xnu-12377 image.
   `alioth_touch.c` is still a standalone report parser, not an XNU SPI driver.
 

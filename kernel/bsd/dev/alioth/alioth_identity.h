@@ -18,8 +18,9 @@
  * create keys, and it does not write MG6K4 / A3258 / iPhone17 extras from
  * the lmi template.
  *
- * Not an XNU driver. Not in bsd/conf/files. Do not call it at boot until a
- * PE_init_platform wrapper in the applied xnu-12377 tree uses it.
+ * Not an XNU driver. Not in bsd/conf/files. PE_init_platform may include
+ * this header: pexpert has memcpy/memcmp/strlen, not strstr, so the
+ * framebuffer rewrite scans with memcmp.
  */
 
 #define ALIOTH_IDENTITY_TARGET_TYPE "V57"
@@ -103,7 +104,25 @@ alioth_identity_apply(void *ctx, alioth_identity_get_fn get)
  * Rewrite the first fbwidth=0 fbheight=0 to the locked size. Already-correct
  * values succeed. Any other pair, a second pair, or a buffer that cannot
  * hold the longer text fails closed.
+ *
+ * pexpert string.h has no strstr. Host tests and XNU both have memcmp.
  */
+static inline char *
+alioth_identity_find(const char *hay, size_t hlen, const char *needle, size_t nlen)
+{
+	size_t i;
+
+	if (hay == NULL || needle == NULL || nlen == 0 || nlen > hlen) {
+		return NULL;
+	}
+	for (i = 0; i + nlen <= hlen; i++) {
+		if (memcmp(hay + i, needle, nlen) == 0) {
+			return (char *)(hay + i);
+		}
+	}
+	return NULL;
+}
+
 static inline int
 alioth_identity_set_fb(char *line, size_t cap)
 {
@@ -112,7 +131,7 @@ alioth_identity_set_fb(char *line, size_t cap)
 	const size_t zlen = sizeof(zeros) - 1;
 	const size_t wlen = sizeof(want) - 1;
 	char *p;
-	size_t used, tail, need;
+	size_t used, tail, need, rest;
 
 	if (line == NULL || cap == 0) {
 		return ALIOTH_IDENTITY_INVALID_ARGUMENT;
@@ -121,14 +140,17 @@ alioth_identity_set_fb(char *line, size_t cap)
 	if (used >= cap) {
 		return ALIOTH_IDENTITY_INVALID_ARGUMENT;
 	}
-	if (strstr(line, want) != NULL && strstr(line, zeros) == NULL) {
+	if (alioth_identity_find(line, used, want, wlen) != NULL &&
+	    alioth_identity_find(line, used, zeros, zlen) == NULL) {
 		return ALIOTH_IDENTITY_OK;
 	}
-	p = strstr(line, zeros);
+	p = alioth_identity_find(line, used, zeros, zlen);
 	if (p == NULL) {
 		return ALIOTH_IDENTITY_MISMATCH;
 	}
-	if (strstr(p + zlen, "fbwidth=") != NULL || strstr(p + zlen, "fbheight=") != NULL) {
+	rest = used - (size_t)(p - line) - zlen;
+	if (alioth_identity_find(p + zlen, rest, "fbwidth=", 8) != NULL ||
+	    alioth_identity_find(p + zlen, rest, "fbheight=", 9) != NULL) {
 		return ALIOTH_IDENTITY_MISMATCH;
 	}
 	tail = used - (size_t)(p - line) - zlen;

@@ -98,15 +98,16 @@ alias of `ios_os` as `darwin` so the applied tree's `redwood_ufs.c` can point
 xnu-12377 tree; it is not an xnu-8796 import. `alioth_identity.h` holds the
 locked V57 / V57AP / iPhone18,3 / t8150 / chip-id 0x8150 / board-id 0x08
 values and the 1125×2436 framebuffer rewrite. Neither header is in
-`bsd/conf/files`. Do not call them at boot until a PE_init_platform wrapper
-in that tree uses the identity table. Host coverage:
+`bsd/conf/files`. The overlay's PE_init_platform wrapper applies the identity
+table; it is not a driver. Host coverage:
 `gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_dsu_root_test.c -o /tmp/alioth_dsu_root_test && /tmp/alioth_dsu_root_test`
 and
 `gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_identity_test.c -o /tmp/alioth_identity_test && /tmp/alioth_identity_test`.
-`tools/alioth_pe_identity.py` inserts that apply into a copy of `pexpert/arm/pe_init.c`. It does not compile or boot a kernel.
-The Alioth loader now writes those same identity fields into the DT it
-hands the kernel, so a later image does not need the pe_init patch to stop
-presenting iPhone10,3. `oem identity` reports them from fastboot.
+`tools/alioth_pe_identity.py` inserts that apply into a copy of `pexpert/arm/pe_init.c`. The header does not call `strstr`: XNU pexpert has no such function. It does not compile or boot a kernel.
+The Alioth loader already writes those same identity fields into the DT it
+hands the kernel. The pe_init apply is a second write of the locked values
+so the linked image carries `V57AP` / `iPhone18,3` / `t8150`. `oem identity`
+reports them from fastboot.
 
 `alioth_platform.h` records that Alioth's GIC relative pair is the same
 one the k60pro tree calls redwood. GIC alone must not enable those drivers.
