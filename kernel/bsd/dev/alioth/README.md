@@ -115,5 +115,6 @@ Host coverage: `tests/alioth_platform_test.c`.
 `tools/alioth_xnu_overlay.sh` copies these headers into an applied
 xnu-12377 tree, patches `pe_init.c`, makes `platform_blocks_legacy_drivers`
 return true on chip-id 0x8150 or `/arm-io alioth=1`, and inserts
-`loader_checkpoint` 48–59 around `machine_startup` / `kernel_bootstrap`.
+`loader_checkpoint` 48–66 around `machine_startup` / `kernel_bootstrap` /
+`kernel_bootstrap_thread`.
 It does not compile.

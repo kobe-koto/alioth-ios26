@@ -29,8 +29,8 @@ MS_NEW = (
 KB_MARKER = "loader_checkpoint(50)"
 KB_HEAD_OLD = "void\nkernel_bootstrap(void)\n{\n\tkern_return_t   result;\n"
 KB_HEAD_NEW = (
+    "extern void loader_checkpoint(uint64_t n);\n"
     "void\nkernel_bootstrap(void)\n{\n"
-    "\textern void loader_checkpoint(uint64_t n);\n"
     "\tkern_return_t   result;\n"
 )
 KB_PRINTF_OLD = '\tprintf("%s\\n", version); /* log kernel version */\n'
@@ -70,6 +70,35 @@ KB_MORE = (
     (
         '\tkernel_bootstrap_log("load_context - done");\n\tload_context(thread);\n',
         '\tkernel_bootstrap_log("load_context - done");\n\tloader_checkpoint(59);\n\tload_context(thread);\n',
+    ),
+    (
+        "static void\nkernel_bootstrap_thread(void)\n{\n\tprocessor_t processor = current_processor();\n",
+        "static void\nkernel_bootstrap_thread(void)\n{\n\tprocessor_t processor = current_processor();\n"
+        "\tloader_checkpoint(60);\n",
+    ),
+    (
+        "\tidle_thread_create(processor, idle_thread);\n",
+        "\tidle_thread_create(processor, idle_thread);\n\tloader_checkpoint(61);\n",
+    ),
+    (
+        "\tsched_startup();\n",
+        "\tsched_startup();\n\tloader_checkpoint(62);\n",
+    ),
+    (
+        "\t(void) spllo();         /* Allow interruptions */\n",
+        "\t(void) spllo();         /* Allow interruptions */\n\tloader_checkpoint(63);\n",
+    ),
+    (
+        "\tinitialize_screen(NULL, kPEAcquireScreen);\n",
+        "\tinitialize_screen(NULL, kPEAcquireScreen);\n\tloader_checkpoint(64);\n",
+    ),
+    (
+        "\tPE_init_iokit();\n",
+        "\tPE_init_iokit();\n\tloader_checkpoint(65);\n",
+    ),
+    (
+        "\tbsd_init();\n",
+        "\tbsd_init();\n\tloader_checkpoint(66);\n",
     ),
 )
 
