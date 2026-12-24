@@ -172,6 +172,18 @@ BSD_MORE = (
         '\tbsd_init_kprintf("vfs_mountroot\\n");\n',
         '\tloader_checkpoint(71);\n\tbsd_init_kprintf("vfs_mountroot\\n");\n',
     ),
+    (
+        "if (0 == (err = vfs_mountroot())) {\n",
+        "if (0 == (err = vfs_mountroot())) {\n\t\t\tloader_checkpoint(78);\n",
+    ),
+    (
+        "\tIOSecureBSDRoot(rootdevice);\n",
+        "\tIOSecureBSDRoot(rootdevice);\n\tloader_checkpoint(79);\n",
+    ),
+    (
+        '\tbsd_init_kprintf("calling VFS_ROOT\\n");\n',
+        '\tbsd_init_kprintf("calling VFS_ROOT\\n");\n\tloader_checkpoint(80);\n',
+    ),
 )
 
 

@@ -75,7 +75,11 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   dropped USB in a few seconds. `redwood_ufs` publishes devfs nodes, not
   IOMedia named `ufs_ios_os`, and `redwood_ufs_init` ran after `setconf`.
   The overlay now inits UFS before `setconf` and short-circuits
-  `IOFindBSDRoot` onto that bdev. Not yet RAM-proven.
+  `IOFindBSDRoot` onto that bdev. Run `51641025270` linked it.
+  RAM `oem run` returned 76, 77, and 71: the log shows
+  `BSD root: ufs_ios_os via redwood_ufs` and 123 UFS partitions.
+  Checkpoint 66 after `bsd_init()` still dropped USB, so the next
+  wall is `vfs_mountroot` / the rest of `bsd_init`. Not a Phase 1 pass.
   DSU stayed disabled, slot `_a`, GPT unchanged. No flash. Not a Phase 1 pass.
 
 ## Kernel baseline
