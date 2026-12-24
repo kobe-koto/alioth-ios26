@@ -131,6 +131,40 @@ def transform_kernel_bootstrap(source: str) -> str:
     return source
 
 
+BSD_MARKER = "loader_checkpoint(67)"
+BSD_HEAD_OLD = "void\nbsd_init(void)\n{\n"
+BSD_HEAD_NEW = "extern void loader_checkpoint(uint64_t n);\nvoid\nbsd_init(void)\n{\n"
+BSD_MORE = (
+    (
+        "\tthrottle_init();\n",
+        "\tloader_checkpoint(67);\n\tthrottle_init();\n\tloader_checkpoint(68);\n",
+    ),
+    ("\tkauth_init();\n", "\tkauth_init();\n\tloader_checkpoint(69);\n"),
+    (
+        '\tprocess_name("kernel_task", kernproc);\n',
+        '\tprocess_name("kernel_task", kernproc);\n\tloader_checkpoint(70);\n',
+    ),
+    (
+        '\tbsd_init_kprintf("vfs_mountroot\\n");\n',
+        '\tloader_checkpoint(71);\n\tbsd_init_kprintf("vfs_mountroot\\n");\n',
+    ),
+)
+
+
+def transform_bsd_init(source: str) -> str:
+    if BSD_MARKER in source:
+        return source
+    if source.count(BSD_HEAD_OLD) != 1:
+        raise SystemExit("bsd_init head not found once")
+    for old, new in BSD_MORE:
+        if source.count(old) != 1:
+            raise SystemExit(f"bsd_init anchor not found once: {old.strip()[:48]}")
+    source = source.replace(BSD_HEAD_OLD, BSD_HEAD_NEW, 1)
+    for old, new in BSD_MORE:
+        source = source.replace(old, new, 1)
+    return source
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", type=pathlib.Path)
@@ -143,6 +177,8 @@ def main() -> int:
         out = transform_machine_startup(text)
     elif name == "startup.c":
         out = transform_kernel_bootstrap(text)
+    elif name == "bsd_init.c":
+        out = transform_bsd_init(text)
     else:
         raise SystemExit(f"unknown file {name}")
     dest = args.path if args.in_place else args.output
