@@ -1,0 +1,547 @@
+<title>Alioth iOS 26 handoff</title>
+<meta name="claude:search" content="Execution handoff for porting iOS 26.6.2 to the Redmi K40 (alioth, Snapdragon 870). A steel technical memo with phase gates, a copyable agent brief, board probe commands, and a checklist. Also called a K40 or POCO F3 iOS 26 port plan.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<style>
+  /* Single reading column. Phase rail sticks under the title on wide screens. */
+  :root {
+    --bg: #f3f5f7;
+    --fg: #1a2330;
+    --muted: #5c6c7c;
+    --line: #d4dde6;
+    --card: #ffffff;
+    --code: #e8eef3;
+    --accent: #9a5410;
+    --accent-soft: #f4e6d4;
+    --stop: #8e2f2f;
+    --stop-soft: #f6e4e2;
+    --ok: #1d6a48;
+    --ok-soft: #e3f2ea;
+    --warn: #8a5a12;
+    --warn-soft: #f7edd8;
+    --display: "IBM Plex Sans", "Segoe UI", sans-serif;
+    --body: "IBM Plex Sans", "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, monospace;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #12171d;
+      --fg: #e6edf3;
+      --muted: #9aabba;
+      --line: #2c3846;
+      --card: #1b232c;
+      --code: #0e141b;
+      --accent: #e0a15c;
+      --accent-soft: #3a2c1c;
+      --stop: #f0a09a;
+      --stop-soft: #3a2424;
+      --ok: #8ed4b0;
+      --ok-soft: #1a3328;
+      --warn: #e3c07a;
+      --warn-soft: #3a311c;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #12171d;
+    --fg: #e6edf3;
+    --muted: #9aabba;
+    --line: #2c3846;
+    --card: #1b232c;
+    --code: #0e141b;
+    --accent: #e0a15c;
+    --accent-soft: #3a2c1c;
+    --stop: #f0a09a;
+    --stop-soft: #3a2424;
+    --ok: #8ed4b0;
+    --ok-soft: #1a3328;
+    --warn: #e3c07a;
+    --warn-soft: #3a311c;
+    color-scheme: dark;
+  }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--body);
+    font-size: 16.5px;
+    line-height: 1.55;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 0 3.5rem;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 10;
+    background: var(--bg);
+  }
+  .wrap {
+    max-width: 44rem;
+    margin: 0 auto;
+  }
+  header.top {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 5;
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+    margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+    margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  header.top .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    align-items: baseline;
+    padding-block: 0.7rem;
+  }
+  header.top strong {
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  header.top span {
+    color: var(--muted);
+    font-size: 0.82rem;
+    font-family: var(--mono);
+  }
+  h1, h2, h3 {
+    font-family: var(--display);
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    line-height: 1.2;
+  }
+  h1 {
+    font-size: 1.85rem;
+    margin: 1.6rem 0 0.6rem;
+  }
+  h2 {
+    font-size: 1.25rem;
+    margin: 2.2rem 0 0.6rem;
+    padding-top: 0.4rem;
+  }
+  h3 {
+    font-size: 1.02rem;
+    margin: 1.3rem 0 0.35rem;
+  }
+  p { margin: 0.55rem 0; }
+  a { color: var(--accent); }
+  a:focus-visible, button:focus-visible, input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  .lede {
+    font-size: 1.05rem;
+    max-width: 40rem;
+  }
+  .kicker {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 1.4rem 0 0;
+  }
+  .call {
+    border-left: 3px solid var(--stop);
+    background: var(--stop-soft);
+    padding: 0.75rem 0.9rem;
+    margin: 1rem 0;
+  }
+  .call.ok {
+    border-left-color: var(--ok);
+    background: var(--ok-soft);
+  }
+  .call.warn {
+    border-left-color: var(--warn);
+    background: var(--warn-soft);
+  }
+  .call p { margin: 0.3rem 0; }
+  .call strong { font-weight: 600; }
+  ul, ol { margin: 0.4rem 0 0.8rem; padding-left: 1.2rem; }
+  li { margin: 0.28rem 0; }
+  li::marker { color: var(--muted); }
+  code, .mono {
+    font-family: var(--mono);
+    font-size: 0.86em;
+  }
+  p code, li code, td code {
+    background: var(--code);
+    padding: 0.05em 0.3em;
+    border-radius: 3px;
+  }
+  pre {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    line-height: 1.45;
+    background: var(--code);
+    border: 1px solid var(--line);
+    padding: 0.75rem 0.85rem;
+    overflow-x: auto;
+    max-width: 100%;
+    margin: 0.5rem 0 0.2rem;
+  }
+  .prehead {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.8rem;
+  }
+  .prehead span {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  button.copy {
+    font-family: var(--body);
+    font-size: 0.78rem;
+    background: var(--card);
+    color: var(--fg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 0.2rem 0.55rem;
+    cursor: pointer;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+    margin: 0.6rem 0 1rem;
+  }
+  .scroll {
+    overflow-x: auto;
+    max-width: 100%;
+    min-width: 0;
+  }
+  th, td {
+    text-align: left;
+    vertical-align: top;
+    padding: 0.4rem 0.5rem;
+    border-bottom: 1px solid var(--line);
+  }
+  th {
+    font-size: 0.72rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .phase {
+    display: flex;
+    gap: 0.75rem;
+    align-items: baseline;
+    margin-top: 2rem;
+  }
+  .phase .n {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 0.15rem 0.4rem;
+    border-radius: 3px;
+    flex: none;
+  }
+  .gate {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--ok);
+  }
+  nav.jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    margin: 1rem 0 0.2rem;
+  }
+  nav.jump a {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    text-decoration: none;
+    color: var(--fg);
+    border: 1px solid var(--line);
+    background: var(--card);
+    padding: 0.2rem 0.45rem;
+    border-radius: 99px;
+  }
+  label.check {
+    display: flex;
+    gap: 0.55rem;
+    align-items: flex-start;
+    margin: 0.35rem 0;
+  }
+  label.check input { margin-top: 0.3rem; flex: none; }
+  .foot {
+    margin-top: 2.4rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { scroll-behavior: auto !important; }
+  }
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <strong>Alioth iOS 26 handoff</strong>
+    <span>23G90 · xnu-12377.121.6 · SM8250-AC</span>
+  </div>
+</header>
+
+<div class="wrap">
+  <p class="kicker">Execution brief · 2026-12-23</p>
+  <h1>把 iOS 26.6.2 跑上 Redmi K40</h1>
+  <p class="lede">这是给下一程执行者的合同，不是可行性报告。结论已经定了：按 lmi 的 iOS 26 内核做板级移植，hakios-alioth 只提供这块板的事实和启动链。第一交付物是能看见的 SpringBoard，触摸可用，重启回到 Android，分区表不动。</p>
+
+  <nav class="jump" aria-label="Sections">
+    <a href="#brief">Brief</a>
+    <a href="#progress">Progress</a>
+    <a href="#locked">Locked</a>
+    <a href="#stop">Stop</a>
+    <a href="#sources">Sources</a>
+    <a href="#p0">Phase 0</a>
+    <a href="#p1">Phase 1</a>
+    <a href="#p2">Phase 2</a>
+    <a href="#p3">Phase 3</a>
+    <a href="#later">Later</a>
+  </nav>
+
+  <h2 id="brief">交给下一程的 brief</h2>
+  <div class="prehead">
+    <span>paste to the next agent</span>
+    <button class="copy" type="button" data-copy="brief">Copy</button>
+  </div>
+  <pre id="brief">Port iOS 26.6.2 (23G90) to Redmi K40 / POCO F3 / Mi 11X (alioth, SM8250-AC, Adreno 650, no FEAT_PAuth).
+
+Kernel base: the iOS 26 tree that luuu20309/k30pro-ios26-port builds against
+(xnu-12377.121.6 from g11930/star-ios26-port, as used by 1527183723/k60pro-ios26-adaptation).
+SoC template: k30pro-ios26-port (SM8250 / lmi). Board facts and boot chain only:
+xiongnemo/hakios-alioth (xnu-8796.121.2, iOS 16.5). Do not compile 8796 drivers into 12377.
+
+Identity: V57 / V57AP / iPhone18,3, chip-id=0x8150, board-id=0x08, platform-name=t8150.
+Framebuffer 1125x2436, artwork-device-subtype=2436. Do not boot as iPhone10,3.
+
+Do not repartition. Do not fastboot flash boot or any darwin partition until two clean
+fastboot-boot cycles pass the phase-1 gate. iOS 27 is out of scope. Bluetooth, speaker,
+camera, cellular, NFC are out of scope until phase 1 and 2 gates pass.
+
+First deliverable: SpringBoard visible, touch works, reboot returns to Android,
+partition table unchanged.</pre>
+
+  <h2 id="progress">当前执行进度 · 2026-12-24</h2>
+  <div class="call warn">
+    <p><strong>仍未过 Phase 1。</strong> 当前 checkpoint 只记录已验证的 groundwork；没有完整 XNU 镜像、设备启动、SpringBoard、触摸拖动或两轮 <code>fastboot boot</code> 验收证据。</p>
+  </div>
+  <ul>
+    <li>已完成 host-side 触摸协议、GENI FIFO、CMD DB 和 FDT <code>reg</code> 解析器；严格 GCC 与 Clang ASan/UBSan 测试通过。它们尚未接入可启动的 XNU 板级驱动。</li>
+    <li>23G90 的 SystemOS 与 OS root AEA 均已按 ZIP CRC 校验并解密为 APFS；OS root 读取到 <code>26.6.2</code> / <code>23G90</code>。尚未生成 loader 可读的合成卷或做启动验证。</li>
+    <li>精确 XNU 12377 构建已到生成头 bootstrap，随后被 Linux IIG shim 缺少 <code>IOExtensiblePaniclog</code> 生成头阻断；不伪造头文件或空实现掩盖该问题。</li>
+    <li>Phase 1 期间没有执行 <code>fastboot</code>、刷写、切槽、分区修改或设备启动；GPT 基线仍是启动实验前的唯一比较基准。</li>
+  </ul>
+
+  <h2 id="locked">已经定下的决定</h2>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr><th>项</th><th>决定</th><th>不要再论证</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>硅片</td>
+          <td>870 是 865 的同 die 高频档（Kona，A77/A55，Adreno 650，ARMv8.2，无 PAuth）。</td>
+          <td>不是新 SoC 移植。寄存器图按 Kona 预期，用这台机的 DT 核对后再写死。</td>
+        </tr>
+        <tr>
+          <td>内核</td>
+          <td><code>xnu-12377.121.6</code>，带 star 的 4K shared-cache pager，带 lmi 的单指令 PAC JIT。</td>
+          <td>不能从 <code>xnu-8796.121.2</code> 升级上来。IOKit 和 wifid 接口已经换代。</td>
+        </tr>
+        <tr>
+          <td>用户态</td>
+          <td>钉死 <code>23G90</code>。伪装 <code>iPhone18,3</code>。</td>
+          <td>iOS 16.5 / iPhone X 镜像不能接着用。iOS 26 已丢掉这台身份。</td>
+        </tr>
+        <tr>
+          <td>合成</td>
+          <td>iOS 26 桌面走 annibale（<code>libannibalemetal</code> / <code>libannibaleair</code>），不是 HakiOS 的 Mesa 翻译层。</td>
+          <td><code>libhakios.metal.dylib</code> 翻的是 iOS 16 AIR。没有 annibale 时接受软件合成，不要拿它冒充。</td>
+        </tr>
+        <tr>
+          <td>PAC</td>
+          <td>沿用 lmi：异常里按“键关掉”模拟，再把陷入的那一条改成 <code>NOP</code>/<code>RET</code>/<code>BR</code>。共享缓存范围 <code>0x180000000</code>–<code>0x300000000</code>。</td>
+          <td><code>PACGA</code> 写成 0。865/870 上没有核能算出非 0 标签。不要搬 iDroid 的 SipHash。</td>
+        </tr>
+        <tr>
+          <td>根卷</td>
+          <td>完整卷约 9.88 GiB，不能 stage 进 RAM。必须从存储读。</td>
+          <td>alioth 现在的 2.3 GB 内存镜像路径不够。默认不改分区。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="stop">停手条件</h2>
+  <div class="call">
+    <p><strong>分区。</strong> 禁止 <code>fastboot flash darwin</code>。lmi 的布局是 <code>[0, 16 GiB)</code> 系统卷、<code>[16 GiB, 64 GiB)</code> 数据卷，<code>fastboot flash</code> 会清掉 16 GiB 处的数据。这条在 K40 上同样成立：没有主人明确接受改分区之前，不新建 <code>darwin</code> 分区，不写 <code>boot_a</code>。</p>
+    <p><strong>固件地址。</strong> <code>pil_gpu_region</code> / <code>pil_adsp_region</code> / <code>pil_slpi_region</code> 随 Android 固件变。hakios-alioth 已经记录：8 GB、HyperOS 1.0 global 上，从 <code>pil_camera_region</code> 起整段高了 <code>0x5c00000</code>，GPU 会在启动时卡死。地址以这台机当下的 <code>/proc/device-tree/reserved-memory</code> 为准，不以仓库里的预置 DTB 为准。</p>
+    <p><strong>身份。</strong> 不要报 <code>iPhone10,3</code>。lmi 用 <code>V57 / V57AP / iPhone18,3</code>、<code>chip-id=0x8150</code>、<code>board-id=0x08</code>、<code>platform-name=t8150</code> 消掉 <code>D22.Default.plist</code>。点版本若在 Gestalt 或 cryptex 上戳破这个伪装，停在 23G90，不要一边追版本一边改身份。</p>
+  </div>
+
+  <h2 id="sources">从哪拿什么</h2>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr><th>来源</th><th>拿</th><th>不拿</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><a href="https://github.com/g11930/star-ios26-port">star-ios26-port</a></td>
+          <td><code>xnu-12377.121.6</code> 基线、<code>osfmk/arm64/sleh.c</code> 的 PAC 模拟、<code>osfmk/vm/vm_shared_region*</code> 的 4K pager。</td>
+          <td>SM8350 的板级地址。star 是 888，不是 870。</td>
+        </tr>
+        <tr>
+          <td><a href="https://github.com/luuu20309/k30pro-ios26-port">k30pro-ios26-port</a></td>
+          <td>SoC 模板：<code>kernel/bsd/dev/lmi/adreno650/</code>、<code>lmi_gpu_*</code>、QCA6390 的 PCIe/MHI/RPMh/SMMU、<code>patches/kernel/k30pro-ios26-core-fixes.patch</code>、<code>scripts/build_boot_img.py</code> 里的身份和 <code>fbwidth</code> 注入。</td>
+          <td>FT3518 的 GPIO 36/37、CPU 表 2.84 GHz、手电筒 <code>ppid=0x5d3 ch=97</code>、Wi-Fi SID <code>0x1c01</code>。这些是 K30 Pro 的板级，先当假设。</td>
+        </tr>
+        <tr>
+          <td><a href="https://github.com/1527183723/k60pro-ios26-adaptation">k60pro-ios26-adaptation</a></td>
+          <td>lmi 文档写明的 iOS 26 XNU 树和 <code>wifi/lx/</code>。构建以它为准，不以 star 的目录布局为准。</td>
+          <td>K60 Pro（SM8550）的板级驱动。</td>
+        </tr>
+        <tr>
+          <td><a href="https://github.com/xiongnemo/hakios-alioth">hakios-alioth</a></td>
+          <td>这块板的事实：1080×2400、120 Hz、TE 8.24 ms、显示引擎把 1125×2436 缩到面板、FocalTech 触摸、CS35L41、QCA6390、外置 X55、Silicium + xnuloader、DSU 读盘。以及 <code>devices/redmi-k40/prebuilt/device-tree.dtb</code> 只作对照，不作权威。</td>
+          <td>任何 <code>.c</code> 直接编进 12377。显示、触摸、音频、相机、基带的行为要重写成 12377 的驱动，时序和 GPIO 当数据搬。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="phase" id="p0"><span class="n">0</span><h2>探针，不刷机</h2></div>
+  <p>在改一行内核之前，把这台 K40 的板级事实记下来。开发机若不是 hakios-alioth 那台 12 GB / CN / <code>M2012K11AC</code>，差异会落在 <code>reserved-memory</code> 上。</p>
+  <div class="prehead">
+    <span>adb, phone in Android, root for firmware list</span>
+    <button class="copy" type="button" data-copy="probe">Copy</button>
+  </div>
+  <pre id="probe">adb shell 'echo RAM=$(grep MemTotal /proc/meminfo); echo ---; ls /proc/device-tree/reserved-memory/; echo ---; for d in /proc/device-tree/reserved-memory/*; do echo "$(basename $d) $(hexdump -e "1/4 \"%08x\"" -s 0 $d/reg 2>/dev/null | head -c 32)"; done'
+adb shell su -c 'cat /sys/firmware/fdt' > alioth-fdt.bin
+adb shell su -c 'ls /vendor/firmware | grep -E "a650|qca6390|amss|bdwlan|regdb"'
+# touch / panel / opp: read the dumped DT, do not trust the lmi GPIO table</pre>
+  <p>探针记录里必须有这些字段，缺一个就不要进 phase 1：</p>
+  <ul>
+    <li>RAM 容量，以及 <code>pil_gpu_region</code>、<code>pil_adsp_region</code>、<code>pil_slpi_region</code>、<code>pil_camera_region</code> 的 <code>reg</code>。</li>
+    <li>面板 compatible、DSI 时序、复位 GPIO。120 Hz 先记下来，第一盏灯允许 60 Hz。</li>
+    <li>触摸 IC 的 compatible 或芯片 ID、I2C 地址、SDA/SCL/RESET/ENABLE GPIO。不要假设 FT3518 和 GPIO 36/37。</li>
+    <li>CPU OPP。超大核是 3.2 GHz，不是 lmi 的 2.84 GHz。小核 1.80、大核 2.42 只是预期。</li>
+    <li>Wi-Fi 的 PCIe 端口、SMMU stream id、供电 GPIO、固件文件名。lmi 的 <code>0x17cb:0x1101</code> 和 SID <code>0x1c01</code> 是假设。</li>
+    <li><code>a650_gmu.bin</code>、<code>a650_sqe.fw</code>、<code>a650_zap.*</code> 来自这台机的 vendor，不从 K30 Pro 拷。</li>
+  </ul>
+  <p class="gate">过门：一份写进仓库的板级笔记，每条地址都能指回这台机的 DT 或 dmesg。没有笔记，后面的补丁不算数。</p>
+
+  <div class="phase" id="p1"><span class="n">1</span><h2>内核起来，Android 还在</h2></div>
+  <p>目标是看见 SpringBoard，手指能拖图标，<code>fastboot boot</code> 重启后 Android 和分区表与探针前一致。</p>
+  <h3>内核</h3>
+  <ol>
+    <li>按 lmi <code>docs/BUILD.md</code> 准备 iOS 26 树（k60pro 那棵），打上 <code>patches/kernel/k30pro-ios26-core-fixes.patch</code>。PAC JIT、FIPS 门、4K pager 必须在。</li>
+    <li>把 <code>kernel/bsd/dev/lmi/</code> 拷进树里当模板，改名为 alioth 的目录。只改探针推翻的常量：GPU 固件加载地址、CPU OPP、触摸 GPIO 和芯片 ID、面板时序。</li>
+    <li>身份注入照 <code>scripts/build_boot_img.py</code>：<code>PE_init_platform</code> 报 <code>V57 / V57AP / iPhone18,3</code>，启动参数带 <code>fbwidth=1125 fbheight=2436</code>。显示扫描仍用 iOS 26 树里的 annibale/star 路径。hakios 的显示驱动只贡献 DCS 序列和缩放事实（引擎把 1125×2436 缩到 1080×2400，帧走 VIG0 翻页）。</li>
+    <li>触摸按 <code>lmi_touch_probe.c</code> 的写法重写传输，报告格式以这台 IC 的 Linux 驱动为准。电源键和音量键先接上，振动可以后做。</li>
+    <li>GPU 内核沿用 lmi 的 Adreno 650 bring-up（GPUCC <code>0x3d91000</code>、GMU <code>0x3d7e000</code> 是 Kona 预期，探针不一致就改）。zap/GMU/SQE 用这台机的文件，放进 loader 能读到的固件区，地址用探针里的 <code>pil_gpu_region</code>。</li>
+  </ol>
+  <h3>根卷和启动</h3>
+  <p>第一盏灯用 <code>fastboot boot</code>，不写 <code>boot</code> 分区。根卷不要走 alioth 现在的 2.3 GB USB stage。两条路，按这个顺序试：</p>
+  <ol>
+    <li>扩展现有 xnuloader 的 DSU 读盘（<code>oem dsu load</code>），让它挂 iOS 26 的 System + Cryptex，而不是 iPhone X 的 16.5 卷。系统卷放在 userdata 上的镜像或加大的 DSU 里，不新建分区。10 GB 级 DSU 可能顶到 <code>gsi_tool</code> 的上限；顶到了就换 userdata 上的文件镜像，仍然不改分区表。</li>
+    <li>只有主人书面接受改分区，才允许 lmi 那种 <code>darwin</code> 布局。即便如此，更新系统卷也只写偏移 0 起的约 10 GiB，用 TWRP <code>dd</code>，不用 <code>fastboot flash darwin</code>。</li>
+  </ol>
+  <p>annibale 的两个库不在这两个公开仓库里。先在 iOS 26 树和 lmi 的 ramdisk 打包脚本里搜。找不到就带软件合成开机，phase 1 不因此失败。找到了再登记进 <code>pac_register_annibale_images</code>，范围按实际 <code>__TEXT</code>，不要抄 lmi 的 <code>+0x4000</code> / <code>+0x460000</code> 除非基址约定相同。</p>
+  <div class="call ok">
+    <p><strong>Phase 1 过门。</strong> 连续两次 <code>fastboot boot</code>：内核横幅、无早期 panic、SpringBoard 可见、无顶部 <code>rdar:45025538</code> 红条、触摸能移动图标、重启回到原来的 Android。分区表哈希与探针前一致。日志里 PAC 在改写门打开后 <code>patched</code> 增加，而不是无界的 <code>traps</code>。</p>
+  </div>
+  <p>开发期可以像 hakios-alioth 那样留一个核给 loader 拉日志（<code>bootcpu=7 cpus=7</code>）。过门之后再把 8 个核交给 iOS。USB 序列号若仍是 <code>xnuloader</code>，沿用 lmi 的取日志顺序：先 <code>getvar result</code>，返回 returned 再 <code>get_staged</code>，idle 则先 <code>oem log</code>。不要覆盖 panic 现场。</p>
+
+  <div class="phase" id="p2"><span class="n">2</span><h2>对齐 lmi 已经实机验证的范围</h2></div>
+  <p>phase 1 过门之前不要做这节。lmi 在 2026-12-21 验证过的、值得搬的只有这些：</p>
+  <ul>
+    <li><strong>亮度。</strong> DCS 写面板，序列从 hakios-alioth 的显示驱动抄数据，不抄 8796 的调用方式。</li>
+    <li><strong>Wi-Fi。</strong> 用 lmi 的 ath11k + <code>RedwoodWLAN</code> + iOS 26 <code>wifid</code> 路径。启用前用探针核对 PCIe、SMMU SID、RPMh 轨和固件名。对上了再编 <code>ath11k.o</code>（lmi 用的是 Linux 7.0.14 ath11k）。日志里要看到供电轨、端点枚举、<code>unified ready</code>、扫描、关联。关联失败按 lmi 的重试间隔，不要先改协议栈。</li>
+    <li><strong>手电筒。</strong> 重新探测 PM8150L 通道。lmi 的 <code>ppid=0x5d3 ch=97 subtype=0x04</code> 只是起点。写寄存器必须白名单、写后回读。对不上就关掉，不要靠猜点亮。</li>
+    <li><strong>调频。</strong> 按探针的 OPP 重写三簇表。可以把 <code>backboardd</code> 钉在超大核、SpringBoard 钉在大核，但频率数字用 870 的，CPU 编号用这台机 <code>/sys/devices/system/cpu</code> 的簇划分核对。lmi 的 CPU 7 = 2.84 GHz 不要原样留。</li>
+    <li><strong>PAC 热路径。</strong> 改写门、FIPS 20 秒宽限、corecrypto 不改 <code>__TEXT</code>，都保持 lmi 补丁的行为。不要一开机就整页改写。那是 star 上把开机从 10 分钟拖到 19 分钟的做法，补丁已经换成单指令。</li>
+  </ul>
+  <p class="gate">过门：设置里 Wi-Fi 能扫描并连上；亮度滑块改变面板亮度；若手电筒通道已核对，控制中心能开关。每项都有日志行，不是“看起来亮了”。</p>
+
+  <div class="phase" id="p3"><span class="n">3</span><h2>数据留在手机上</h2></div>
+  <p>仍然不改分区。数据卷放在 userdata 的镜像或 DSU 的剩余空间里。hakios-alioth 的 HFS+ <code>var_hfs</code> 是 iOS 16 的做法；iOS 26 要的是 lmi 那种持久 <code>/private/var</code>，但是容器换成文件镜像。</p>
+  <ul>
+    <li>第一次成功写入之后，重启，照片或一个设置项还在，再算过门。</li>
+    <li><code>boot_a</code> 双启动尾巴（hakios-alioth 的 <code>tools/mkdualboot.py</code>）放到这条过门之后。在此之前不碰 <code>boot_a</code>。那台机的 bootloader 会在切槽时交换 <code>_a</code>/<code>_b</code> 的分区类型 GUID。</li>
+    <li>关机构回 Android 是预期。要关机，回 Android 再关。loader 在内核交回硬件时会重启手机。</li>
+  </ul>
+
+  <h2 id="later">这张交接不覆盖的</h2>
+  <div class="call warn">
+    <p>蓝牙、扬声器（K40 是 CS35L41 + WCD938x + ADSP，lmi 计划中的 TFA9874 对不上）、相机（IMX582 / S5K3T2 / IMX355 / S5K5E9）、蜂窝和 GPS（外置 X55）、NFC、120 Hz 常开、免电脑启动。lmi 自己也停在蓝牙 / 外放 / 相机未开始。这些是 12377 上的新驱动，不是把 iOS 16 的完成度搬过来。</p>
+    <p>iOS 27 是下一棵 XNU。26 的小版本只有在仍能用 <code>xnu-12377.121.6</code> 启动时才跟着 lmi 的镜像走。大版本单独开交接。</p>
+  </div>
+
+  <h2>执行清单</h2>
+  <p>勾选只存在这台浏览器里，换设备不会跟着走。</p>
+  <label class="check"><input id="c0" type="checkbox"> <span>Phase 0 笔记已写入，地址指回这台机的 DT</span></label>
+  <label class="check"><input id="c1" type="checkbox"> <span>两次 <code>fastboot boot</code> 看见 SpringBoard，分区表未变</span></label>
+  <label class="check"><input id="c2" type="checkbox"> <span>触摸能拖图标，无 <code>rdar:45025538</code> 红条</span></label>
+  <label class="check"><input id="c3" type="checkbox"> <span>PAC 日志在改写门打开后 <code>patched</code> 增加</span></label>
+  <label class="check"><input id="c4" type="checkbox"> <span>Wi-Fi 扫描并关联，亮度有效；手电筒仅在通道核对后启用</span></label>
+  <label class="check"><input id="c5" type="checkbox"> <span>数据卷在不改分区的前提下跨重启还在</span></label>
+
+  <p class="foot">事实来自 2026-12-23 对 <a href="https://github.com/luuu20309/k30pro-ios26-port">luuu20309/k30pro-ios26-port</a>、<a href="https://github.com/g11930/star-ios26-port">g11930/star-ios26-port</a> 和 <a href="https://github.com/xiongnemo/hakios-alioth">xiongnemo/hakios-alioth</a> 的阅读。板级常量在探针推翻之前都是假设。</p>
+</div>
+
+<script>
+(function () {
+  function start() {
+    document.querySelectorAll("button.copy").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var id = btn.getAttribute("data-copy");
+        var el = document.getElementById(id);
+        var text = el ? el.textContent : "";
+        var done = function () { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy"; }, 1200); };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done, function () {
+            var range = document.createRange();
+            range.selectNodeContents(el);
+            var sel = window.getSelection();
+            sel.removeAllRanges();
+            sel.addRange(range);
+          });
+        }
+      });
+    });
+    var key = "alioth-ios26-handoff-checks";
+    var boxes = ["c0", "c1", "c2", "c3", "c4", "c5"];
+    try {
+      var saved = JSON.parse(localStorage.getItem(key) || "{}");
+      boxes.forEach(function (id) {
+        var box = document.getElementById(id);
+        if (!box) return;
+        if (saved[id]) box.checked = true;
+        box.addEventListener("change", function () {
+          try {
+            var cur = JSON.parse(localStorage.getItem(key) || "{}");
+            cur[id] = box.checked;
+            localStorage.setItem(key, JSON.stringify(cur));
+          } catch (e) {}
+        });
+      });
+    } catch (e) {}
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
+</script>
