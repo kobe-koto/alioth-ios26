@@ -13,6 +13,8 @@ test -f "$SRC/bsd/kern/bsd_init.c"
 test -f "$SRC/iokit/bsddev/IOKitBSDInit.cpp"
 test -f "$SRC/bsd/dev/redwood_ufs.c"
 test -f "$SRC/bsd/sys/redwood_input.h"
+test -f "$SRC/bsd/dev/redwood_ufs_rw.inc"
+test -f "$SRC/bsd/miscfs/apfs/apfs_vfsops.c"
 mkdir -p "$SRC/bsd/dev/alioth"
 cp "$ROOT/kernel/bsd/dev/alioth/alioth_identity.h" "$SRC/bsd/dev/alioth/"
 cp "$ROOT/kernel/bsd/dev/alioth/alioth_platform.h" "$SRC/bsd/dev/alioth/"
@@ -28,12 +30,18 @@ python3 "$ROOT/tools/alioth_ufs_findroot.py" --in-place "$SRC/bsd/dev/redwood_uf
 python3 "$ROOT/tools/alioth_ufs_findroot.py" --in-place "$SRC/bsd/sys/redwood_input.h"
 python3 "$ROOT/tools/alioth_ufs_findroot.py" --in-place "$SRC/iokit/bsddev/IOKitBSDInit.cpp"
 python3 "$ROOT/tools/alioth_ufs_findroot.py" --in-place "$SRC/bsd/kern/bsd_init.c"
+python3 "$ROOT/tools/alioth_ufs_findroot.py" --in-place "$SRC/bsd/dev/redwood_ufs_rw.inc"
+python3 "$ROOT/tools/alioth_ufs_findroot.py" --in-place "$SRC/bsd/miscfs/apfs/apfs_vfsops.c"
 grep -q alioth_identity_apply "$SRC/pexpert/arm/pe_init.c"
 grep -q platform_is_alioth "$SRC/bsd/dev/redwood_input.c"
 grep -q 'loader_checkpoint(48)' "$SRC/osfmk/arm64/machine_routines.c"
 grep -q 'loader_checkpoint(50)' "$SRC/osfmk/kern/startup.c"
 grep -q 'loader_checkpoint(67)' "$SRC/bsd/kern/bsd_init.c"
 grep -q 'loader_checkpoint(78)' "$SRC/bsd/kern/bsd_init.c"
+grep -q 'loader_checkpoint(81)' "$SRC/bsd/miscfs/apfs/apfs_vfsops.c"
+grep -q 'loader_checkpoint(82)' "$SRC/bsd/dev/redwood_ufs_rw.inc"
+grep -q 'loader_checkpoint(83)' "$SRC/bsd/dev/redwood_ufs.c"
+grep -q 'loader_checkpoint(84)' "$SRC/bsd/kern/bsd_init.c"
 grep -q "rdEarly\\[3\\] == '_'" "$SRC/iokit/bsddev/IOKitBSDInit.cpp"
 grep -q redwood_ufs_find_root "$SRC/bsd/dev/redwood_ufs.c"
 grep -q redwood_ufs_find_root "$SRC/iokit/bsddev/IOKitBSDInit.cpp"
@@ -45,7 +53,8 @@ if [ -n "$REPO" ]; then
     for rel in bsd/dev/redwood_input.c bsd/dev/redwood_ufs.c \
         bsd/sys/redwood_input.h pexpert/arm/pe_init.c \
         osfmk/arm64/machine_routines.c osfmk/kern/startup.c bsd/kern/bsd_init.c \
-        iokit/bsddev/IOKitBSDInit.cpp; do
+        iokit/bsddev/IOKitBSDInit.cpp bsd/dev/redwood_ufs_rw.inc \
+        bsd/miscfs/apfs/apfs_vfsops.c; do
       if [ -f "$base/$rel" ]; then
         cp "$SRC/$rel" "$base/$rel"
       fi

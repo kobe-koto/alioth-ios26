@@ -184,6 +184,10 @@ BSD_MORE = (
         '\tbsd_init_kprintf("calling VFS_ROOT\\n");\n',
         '\tbsd_init_kprintf("calling VFS_ROOT\\n");\n\tloader_checkpoint(80);\n',
     ),
+    (
+        '\t\tprintf("cannot mount root, errno = %d\\n", err);\n',
+        '\t\tloader_checkpoint(84);\n\t\tprintf("cannot mount root, errno = %d\\n", err);\n',
+    ),
 )
 
 

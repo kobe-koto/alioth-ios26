@@ -124,15 +124,78 @@ IOKIT_STALL_NEW = (
 )
 
 
+UFS_REQ_OLD = "\tstatus = ufs_page->answer.status;\n\tif (status != 0) {\n"
+UFS_REQ_NEW = (
+    "\t{\n"
+    "\t\textern void loader_checkpoint(uint64_t n);\n"
+    "\t\tstatic int once;\n"
+    "\t\tif (!once) {\n"
+    "\t\t\tonce = 1;\n"
+    "\t\t\tloader_checkpoint(83);\n"
+    "\t\t}\n"
+    "\t}\n"
+    "\tstatus = ufs_page->answer.status;\n"
+    "\tif (status != 0) {\n"
+)
+
+STRAT_OLD = "\tint error;\n\n\tif (!ufs_ready || part >= ufs_parts) {\n"
+STRAT_NEW = (
+    "\tint error;\n\n"
+    "\t{\n"
+    "\t\textern void loader_checkpoint(uint64_t n);\n"
+    "\t\tstatic int once;\n"
+    "\t\tif (!once) {\n"
+    "\t\t\tonce = 1;\n"
+    "\t\t\tloader_checkpoint(82);\n"
+    "\t\t}\n"
+    "\t}\n"
+    "\tif (!ufs_ready || part >= ufs_parts) {\n"
+)
+
+APFS_OLD = (
+    "apfs_mount_common(mount_t mp, vnode_t devvp, vfs_context_t ctx, "
+    "uint32_t container, int volume)\n{\n\tstruct apfs_mount *am;\n"
+)
+APFS_NEW = (
+    "apfs_mount_common(mount_t mp, vnode_t devvp, vfs_context_t ctx, "
+    "uint32_t container, int volume)\n{\n"
+    "\t{\n"
+    "\t\textern void loader_checkpoint(uint64_t n);\n"
+    "\t\tloader_checkpoint(81);\n"
+    "\t}\n"
+    "\tstruct apfs_mount *am;\n"
+)
+
+
 def transform_ufs(source: str) -> str:
-    if UFS_FN_MARKER in source and "if (ufs_ready)" in source:
+    if UFS_FN_MARKER not in source or "if (ufs_ready)" not in source:
+        if source.count(UFS_FN_ANCHOR) != 1:
+            raise SystemExit("redwood_ufs bring-up marker not found once")
+        if source.count(UFS_INIT_OLD) != 1:
+            raise SystemExit("redwood_ufs_init shared-page probe not found once")
+        source = source.replace(UFS_FN_ANCHOR, UFS_FN_ANCHOR + UFS_FN, 1)
+        source = source.replace(UFS_INIT_OLD, UFS_INIT_NEW, 1)
+    if "loader_checkpoint(83)" not in source:
+        if source.count(UFS_REQ_OLD) != 1:
+            raise SystemExit("ufs_request status check not found once")
+        source = source.replace(UFS_REQ_OLD, UFS_REQ_NEW, 1)
+    return source
+
+
+def transform_strategy(source: str) -> str:
+    if "loader_checkpoint(82)" in source:
         return source
-    if source.count(UFS_FN_ANCHOR) != 1:
-        raise SystemExit("redwood_ufs bring-up marker not found once")
-    if source.count(UFS_INIT_OLD) != 1:
-        raise SystemExit("redwood_ufs_init shared-page probe not found once")
-    source = source.replace(UFS_FN_ANCHOR, UFS_FN_ANCHOR + UFS_FN, 1)
-    return source.replace(UFS_INIT_OLD, UFS_INIT_NEW, 1)
+    if source.count(STRAT_OLD) != 1:
+        raise SystemExit("ufs_strategy not found once")
+    return source.replace(STRAT_OLD, STRAT_NEW, 1)
+
+
+def transform_apfs(source: str) -> str:
+    if "loader_checkpoint(81)" in source:
+        return source
+    if source.count(APFS_OLD) != 1:
+        raise SystemExit("apfs_mount_common not found once")
+    return source.replace(APFS_OLD, APFS_NEW, 1)
 
 
 def transform_header(source: str) -> str:
@@ -166,6 +229,10 @@ def transform(path: pathlib.Path, source: str) -> str:
     name = path.name
     if name == "redwood_ufs.c":
         return transform_ufs(source)
+    if name == "redwood_ufs_rw.inc":
+        return transform_strategy(source)
+    if name == "apfs_vfsops.c":
+        return transform_apfs(source)
     if name == "redwood_input.h":
         return transform_header(source)
     if name == "bsd_init.c":

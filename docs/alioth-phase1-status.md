@@ -78,8 +78,11 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   `IOFindBSDRoot` onto that bdev. Run `51641025270` linked it.
   RAM `oem run` returned 76, 77, and 71: the log shows
   `BSD root: ufs_ios_os via redwood_ufs` and 123 UFS partitions.
-  Checkpoint 66 after `bsd_init()` still dropped USB, so the next
-  wall is `vfs_mountroot` / the rest of `bsd_init`. Not a Phase 1 pass.
+  Checkpoint 66 after `bsd_init()` still dropped USB. Run `51644645772`
+  added 78–80: checkpoint 78 after `vfs_mountroot` also dropped USB, so
+  the hang is inside `vfs_mountroot` / `apfs_mountroot`. Checkpoints 81–84
+  bisect APFS entry, first UFS strategy, first loader answer, and mount
+  failure. Not a Phase 1 pass.
   DSU stayed disabled, slot `_a`, GPT unchanged. No flash. Not a Phase 1 pass.
 
 ## Kernel baseline
