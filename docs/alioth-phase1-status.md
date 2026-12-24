@@ -65,7 +65,8 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   The loader log at 52 contains `Darwin Kernel Version 25.6.0` and VM
   bootstrap; it is a log banner, not SpringBoard. Checkpoints 53–59 also
   returned (`console_init` through immediately before `load_context`).
-  60–66 cover `kernel_bootstrap_thread` through `bsd_init`.
+  60–65 returned (`kernel_bootstrap_thread` through `PE_init_iokit`).
+  Checkpoint 66 after `bsd_init()` dropped USB; 67–71 bisect `bsd_init`.
   DSU stayed disabled, slot `_a`, GPT unchanged. No flash. Not a Phase 1 pass.
 
 ## Kernel baseline
