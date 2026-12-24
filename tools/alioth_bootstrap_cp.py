@@ -145,6 +145,30 @@ BSD_MORE = (
         '\tprocess_name("kernel_task", kernproc);\n\tloader_checkpoint(70);\n',
     ),
     (
+        "\tfdt_init(kernproc);\n",
+        "\tfdt_init(kernproc);\n\tloader_checkpoint(72);\n",
+    ),
+    (
+        "\tmac_policy_initbsd();\n",
+        "\tmac_policy_initbsd();\n\tloader_checkpoint(73);\n",
+    ),
+    (
+        "\tbsd_bufferinit();\n",
+        "\tbsd_bufferinit();\n\tloader_checkpoint(74);\n",
+    ),
+    (
+        "\tvfsinit();\n",
+        "\tvfsinit();\n\tloader_checkpoint(75);\n",
+    ),
+    (
+        "\tbsd_autoconf();\n",
+        "\tbsd_autoconf();\n\tloader_checkpoint(76);\n",
+    ),
+    (
+        "\tsetconf();\n",
+        "\tsetconf();\n\tloader_checkpoint(77);\n",
+    ),
+    (
         '\tbsd_init_kprintf("vfs_mountroot\\n");\n',
         '\tloader_checkpoint(71);\n\tbsd_init_kprintf("vfs_mountroot\\n");\n',
     ),

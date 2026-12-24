@@ -66,7 +66,9 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   bootstrap; it is a log banner, not SpringBoard. Checkpoints 53–59 also
   returned (`console_init` through immediately before `load_context`).
   60–65 returned (`kernel_bootstrap_thread` through `PE_init_iokit`).
-  Checkpoint 66 after `bsd_init()` dropped USB; 67–71 bisect `bsd_init`.
+  Checkpoint 66 after `bsd_init()` dropped USB. 67–70 returned
+  (`throttle_init` through `process_name`); 71 (just before
+  `vfs_mountroot`) dropped USB. 72–77 bisect `fdt_init` through `setconf`.
   DSU stayed disabled, slot `_a`, GPT unchanged. No flash. Not a Phase 1 pass.
 
 ## Kernel baseline
