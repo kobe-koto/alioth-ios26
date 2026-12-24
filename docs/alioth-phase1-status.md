@@ -60,9 +60,11 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   before `machine_startup`). Each of those returned `checkpoint N 0` with the
   loader USB still up. `oem run 0` (no checkpoint) and
   `loader_return_after=8` both dropped USB; Android came back via bootloader
-  reset. Kernel log bytes stayed 0 through checkpoint 21. `machine_startup` →
-  `kernel_bootstrap` is the current wall. DSU stayed disabled, slot `_a`, GPT
-  unchanged. No flash. Not a Phase 1 pass.
+  reset. Run `51617522662` then returned through checkpoints 48–52
+  (`machine_conf`, `kernel_bootstrap`, `printf(version)`, `vm_mem_bootstrap`).
+  The loader log at 52 contains `Darwin Kernel Version 25.6.0` and VM
+  bootstrap; it is a log banner, not SpringBoard. Later stops are 53–59.
+  DSU stayed disabled, slot `_a`, GPT unchanged. No flash. Not a Phase 1 pass.
 
 ## Kernel baseline
 

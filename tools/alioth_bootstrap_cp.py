@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Insert loader_checkpoint 48-52 around machine_startup/kernel_bootstrap.
+"""Insert loader_checkpoint 48-59 around machine_startup/kernel_bootstrap.
 
-The overlay kernel returns from arm_init checkpoint 21 and then hangs in
-machine_startup → kernel_bootstrap with no further numbered stops. This
-transform does not compile, stub IOExtensiblePaniclog, or boot anything.
+The overlay kernel returns through vm_mem_bootstrap (52) with a Darwin
+banner in the loader log. Later stops bisect console/machine/task init.
+This transform does not compile, stub IOExtensiblePaniclog, or boot.
 """
 from __future__ import annotations
 
@@ -41,6 +41,37 @@ KB_PRINTF_NEW = (
 )
 KB_VM_OLD = "\tvm_mem_bootstrap();\n"
 KB_VM_NEW = "\tvm_mem_bootstrap();\n\tloader_checkpoint(52);\n"
+KB_MORE = (
+    (
+        "\tkernel_startup_initialize_upto(STARTUP_SUB_OSLOG);\n",
+        "\tkernel_startup_initialize_upto(STARTUP_SUB_OSLOG);\n\tloader_checkpoint(53);\n",
+    ),
+    (
+        "\tconsole_init();\n",
+        "\tconsole_init();\n\tloader_checkpoint(54);\n",
+    ),
+    (
+        "\tPMAP_ACTIVATE_KERNEL(boot_cpu_id);\n",
+        "\tPMAP_ACTIVATE_KERNEL(boot_cpu_id);\n\tloader_checkpoint(55);\n",
+    ),
+    (
+        "\tmachine_init();\n",
+        "\tmachine_init();\n\tloader_checkpoint(56);\n",
+    ),
+    (
+        "\ttask_init();\n",
+        "\ttask_init();\n\tloader_checkpoint(57);\n",
+    ),
+    (
+        "\tresult = kernel_thread_create((thread_continue_t)kernel_bootstrap_thread, NULL, MAXPRI_KERNEL, &thread);\n",
+        "\tresult = kernel_thread_create((thread_continue_t)kernel_bootstrap_thread, NULL, MAXPRI_KERNEL, &thread);\n"
+        "\tloader_checkpoint(58);\n",
+    ),
+    (
+        '\tkernel_bootstrap_log("load_context - done");\n\tload_context(thread);\n',
+        '\tkernel_bootstrap_log("load_context - done");\n\tloader_checkpoint(59);\n\tload_context(thread);\n',
+    ),
+)
 
 
 def transform_machine_startup(source: str) -> str:
@@ -60,9 +91,14 @@ def transform_kernel_bootstrap(source: str) -> str:
         raise SystemExit("kernel version printf not found once")
     if source.count(KB_VM_OLD) != 1:
         raise SystemExit("vm_mem_bootstrap not found once")
+    for old, new in KB_MORE:
+        if source.count(old) != 1:
+            raise SystemExit(f"bootstrap anchor not found once: {old.strip()[:48]}")
     source = source.replace(KB_HEAD_OLD, KB_HEAD_NEW, 1)
     source = source.replace(KB_PRINTF_OLD, KB_PRINTF_NEW, 1)
     source = source.replace(KB_VM_OLD, KB_VM_NEW, 1)
+    for old, new in KB_MORE:
+        source = source.replace(old, new, 1)
     return source
 
 

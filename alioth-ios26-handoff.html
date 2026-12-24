@@ -335,7 +335,7 @@ partition table unchanged.</pre>
 
   <h2 id="progress">当前执行进度 · 2026-12-24</h2>
   <div class="call warn">
-    <p><strong>仍未过 Phase 1。</strong> overlay 内核已在手机上跑到 <code>arm_init</code> checkpoint 21 并返回 loader。没有 SpringBoard、屏幕横幅或两轮完整内核验收。当前墙是 <code>machine_startup</code> → <code>kernel_bootstrap</code>。</p>
+    <p><strong>仍未过 Phase 1。</strong> overlay 内核已返回到 checkpoint 52（<code>vm_mem_bootstrap</code>），loader 日志里有 <code>Darwin Kernel Version 25.6.0</code>。没有 SpringBoard。53–59 还在下一份镜像里。</p>
   </div>
   <ul>
     <li>已完成 host-side 触摸协议、GENI FIFO、CMD DB、FDT <code>reg</code>、SE4 GCC 投票/根时钟、触摸 TLMM 配置，以及 GPIO 33 复位脉冲和 GPIO 39 下降沿配置；严格 GCC 与 Clang ASan/UBSan 测试通过。DFS 打开时不改写 RCG。GPIO 8/9/10 电气配置相同，不能据此区分 MISO/MOSI/CLK。下降沿来自 focaltech 源码改写 DT 标志，不是实机极性读回；中断使能位保持关闭。这些都尚未接入可启动的 XNU 板级驱动。</li>
