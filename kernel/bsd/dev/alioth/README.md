@@ -19,7 +19,12 @@ parks the non-DFS root on the 19.2 MHz CXO entry. It does not rewrite a
 DFS-enabled RCG. `alioth_tlmm_apply()` may then program the six touch pins, but
 only to a DT state returned by `alioth_tlmm_touch_config()`. GPIO 8/9/10 stay
 unnamed: their electrical settings match, so TLMM cannot show which is MISO,
-MOSI, or clock.
+MOSI, or clock. `alioth_fts_reset()` then pulses GPIO 33 the way `fts_reset_proc`
+does: output low, 1 ms, output high, then `hold_ms` if it is non-zero.
+`alioth_fts_irq_prepare()` sets GPIO 39 to input and programs the Kona
+falling-edge detect encoding, but leaves the summary enable bit clear.
+Falling-edge is the focaltech source overwriting the DT flags, not a live
+polarity read. Oneshot is recorded as software policy; TLMM has no oneshot bit.
 
 The intended connection is:
 
@@ -61,14 +66,51 @@ are named `ldoc1` and `ldoc10`. Read these locations and names from the runtime
 device tree, validate all lengths and CMD DB bounds, then check the resolved
 addresses are VRM resources before sending RPMh writes.
 
-Host-side clock and pin coverage (does not access device memory) is in
-`tests/alioth_se4_clock_test.c` and `tests/alioth_tlmm_test.c`. Build them with
+Host-side clock, pin, and reset/IRQ coverage (does not access device memory) is in
+`tests/alioth_se4_clock_test.c`, `tests/alioth_tlmm_test.c`, and
+`tests/alioth_fts_gpio_test.c`. Build them with
 `gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_se4_clock_test.c kernel/bsd/dev/alioth/alioth_se4_clock.c -o /tmp/alioth_se4_clock_test && /tmp/alioth_se4_clock_test`
 and
-`gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_tlmm_test.c kernel/bsd/dev/alioth/alioth_tlmm.c -o /tmp/alioth_tlmm_test && /tmp/alioth_tlmm_test`.
+`gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_tlmm_test.c kernel/bsd/dev/alioth/alioth_tlmm.c -o /tmp/alioth_tlmm_test && /tmp/alioth_tlmm_test`
+and
+`gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_fts_gpio_test.c kernel/bsd/dev/alioth/alioth_fts_gpio.c -o /tmp/alioth_fts_gpio_test && /tmp/alioth_fts_gpio_test`.
 Host-side parser coverage (does not access device memory) is in
 `tests/alioth_cmd_db_test.c`; build it with
 `gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_cmd_db_test.c kernel/bsd/dev/alioth/alioth_cmd_db.c -o /tmp/alioth_cmd_db_test && /tmp/alioth_cmd_db_test`.
 The DT tuple decoder has the same kind of host-only coverage in
 `tests/alioth_dt_reg_test.c`; build it with
 `gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_dt_reg_test.c kernel/bsd/dev/alioth/alioth_dt_reg.c -o /tmp/alioth_dt_reg_test && /tmp/alioth_dt_reg_test`.
+
+`alioth_dsu_volumes.h` maps a `system_gsi` image as two APFS containers. The OS
+container is the NXSB at logical 0. The cryptex is the next NXSB within 64 MB
+after that container, not a hardcoded file offset. Extents that are not 4K-aligned
+are rejected. The header does not touch the phone. Host coverage is
+`tests/alioth_dsu_volumes_test.c`:
+`gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_dsu_volumes_test.c -o /tmp/alioth_dsu_volumes_test && /tmp/alioth_dsu_volumes_test`.
+The loader that serves this is not in this repository.
+
+`alioth_dsu_root.h` parses `dsu_vol=` and names the slices `ios_os` /
+`ios_cryptex`. The kernel root is `ufs_ios_os`, not `ufs_darwin`: that lmi
+name expected a GPT darwin partition, which this port must not create. When
+the name `darwin` is free, the loader still publishes a read-only virtual
+alias of `ios_os` as `darwin` so the applied tree's `redwood_ufs.c` can point
+`disk1s1` at the OS container. That client is already in the k60pro-applied
+xnu-12377 tree; it is not an xnu-8796 import. `alioth_identity.h` holds the
+locked V57 / V57AP / iPhone18,3 / t8150 / chip-id 0x8150 / board-id 0x08
+values and the 1125×2436 framebuffer rewrite. Neither header is in
+`bsd/conf/files`. Do not call them at boot until a PE_init_platform wrapper
+in that tree uses the identity table. Host coverage:
+`gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_dsu_root_test.c -o /tmp/alioth_dsu_root_test && /tmp/alioth_dsu_root_test`
+and
+`gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_identity_test.c -o /tmp/alioth_identity_test && /tmp/alioth_identity_test`.
+`tools/alioth_pe_identity.py` inserts that apply into a copy of `pexpert/arm/pe_init.c`. It does not compile or boot a kernel.
+The Alioth loader now writes those same identity fields into the DT it
+hands the kernel, so a later image does not need the pe_init patch to stop
+presenting iPhone10,3. `oem identity` reports them from fastboot.
+
+`alioth_platform.h` records that Alioth's GIC relative pair is the same
+one the k60pro tree calls redwood. GIC alone must not enable those drivers.
+Host coverage: `tests/alioth_platform_test.c`.
+`tools/alioth_xnu_overlay.sh` copies these headers into an applied
+xnu-12377 tree, patches `pe_init.c`, and makes `platform_blocks_legacy_drivers`
+return true on chip-id 0x8150 or `/arm-io alioth=1`. It does not compile.

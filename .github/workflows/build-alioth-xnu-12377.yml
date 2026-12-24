@@ -1,0 +1,112 @@
+name: build-alioth-xnu-12377
+
+# Builds the pinned k60pro xnu-12377.121.6 tree with the Alioth identity
+# overlay and the legacy-driver guard. Xcode iig on macos-latest generates
+# IOExtensiblePaniclog. This is not a Phase 1 pass: no SpringBoard, no
+# touch, and the image must not be flashed. Do not boot it until a GPT
+# check and an explicit RAM-only fastboot boot.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout alioth overlay
+        uses: actions/checkout@v4
+        with:
+          path: alioth
+
+      - name: Checkout pinned k60pro tree
+        uses: actions/checkout@v4
+        with:
+          repository: 1527183723/k60pro-ios26-adaptation
+          ref: c4ab3613050480c916f6fc2dbc209e3cfbccf934
+          path: k60pro
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install host tools
+        run: |
+          brew install make unifdef
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
+          printf '#!/bin/sh\nsysctl -n hw.ncpu\n' > /tmp/nproc
+          sudo install -m 755 /tmp/nproc /usr/local/bin/nproc
+
+      - name: Apply XNU source
+        working-directory: k60pro
+        run: |
+          export XNU26_SRC="$GITHUB_WORKSPACE/k60pro/xnu-src/xnu-12377.121.6"
+          bash xnu26/apply.sh "$XNU26_SRC"
+
+      - name: Overlay Alioth identity and legacy guard
+        run: |
+          export XNU26_SRC="$GITHUB_WORKSPACE/k60pro/xnu-src/xnu-12377.121.6"
+          bash "$GITHUB_WORKSPACE/alioth/tools/alioth_xnu_overlay.sh" "$XNU26_SRC"
+
+      - name: Stage 1 dependencies
+        working-directory: k60pro
+        run: |
+          export XNU26_SRC="$GITHUB_WORKSPACE/k60pro/xnu-src/xnu-12377.121.6"
+          export XNU26_DEPS="$GITHUB_WORKSPACE/k60pro/xnu-deps/26"
+          bash xnu26/deps-macos.sh --stage1
+
+      - name: Export kernel headers
+        working-directory: k60pro
+        run: |
+          export XNU26_SRC="$GITHUB_WORKSPACE/k60pro/xnu-src/xnu-12377.121.6"
+          export XNU26_DEPS="$GITHUB_WORKSPACE/k60pro/xnu-deps/26"
+          MAKE=gmake bash xnu26/build-macos.sh exporthdrs installhdrs
+          echo "IIG outputs:"
+          find "$XNU26_SRC" -iname '*IOExtensiblePaniclog*' -print
+
+      - name: Prepare pthread header
+        working-directory: k60pro
+        run: |
+          mkdir -p xnu-deps/build/pthread/inc
+          for sdk in "$(xcrun --sdk iphoneos --show-sdk-path)" "$(xcrun --sdk macosx --show-sdk-path)"; do
+            if [ -f "$sdk/usr/include/TargetConditionals.h" ]; then
+              cp "$sdk/usr/include/TargetConditionals.h" xnu-deps/build/pthread/inc/
+              break
+            fi
+          done
+          test -f xnu-deps/build/pthread/inc/TargetConditionals.h
+
+      - name: Stage 2 dependencies
+        working-directory: k60pro
+        run: |
+          export XNU26_SRC="$GITHUB_WORKSPACE/k60pro/xnu-src/xnu-12377.121.6"
+          export XNU26_DEPS="$GITHUB_WORKSPACE/k60pro/xnu-deps/26"
+          bash xnu26/deps-macos.sh --stage2
+
+      - name: Build XNU
+        working-directory: k60pro
+        run: |
+          export XNU26_SRC="$GITHUB_WORKSPACE/k60pro/xnu-src/xnu-12377.121.6"
+          export XNU26_DEPS="$GITHUB_WORKSPACE/k60pro/xnu-deps/26"
+          MAKE=gmake bash xnu26/build-macos.sh -j"$(sysctl -n hw.ncpu)"
+
+      - name: Check identity strings
+        run: |
+          K="$GITHUB_WORKSPACE/k60pro/xnu-src/xnu-12377.121.6/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837"
+          test -f "$K"
+          strings "$K" | grep -F IOExtensiblePaniclog
+          strings "$K" | grep -F V57AP
+          strings "$K" | grep -F iPhone18,3
+          strings "$K" | grep -F t8150
+
+      - name: Upload kernel
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xnu-12377-alioth-unsigned
+          if-no-files-found: warn
+          path: |
+            k60pro/xnu-src/xnu-12377.121.6/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837

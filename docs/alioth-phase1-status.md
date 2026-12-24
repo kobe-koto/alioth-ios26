@@ -1,6 +1,6 @@
 # Alioth Phase 1 status
 
-**Phase 1 groundwork only. No XNU kernel build, device boot, or Phase 1 acceptance has happened.**
+**Phase 1 groundwork only. No Alioth XNU image, device boot, or Phase 1 acceptance has happened.**
 Phase 0 remains the only passed gate; its device-specific evidence is in
 [`alioth-phase0-probe.md`](alioth-phase0-probe.md).
 
@@ -8,34 +8,73 @@ Phase 0 remains the only passed gate; its device-specific evidence is in
 
 This checkpoint records the current handoff state. It is not a Phase 1 pass:
 
-- Host-side touch, GENI FIFO, CMD DB, FDT `reg`, SE4 GCC vote/root-clock, and
-  touch TLMM config tests pass under strict GCC and Clang ASan/UBSan builds; the
-  XNU integration and hardware path remain incomplete.
+- Host-side touch, GENI FIFO, CMD DB, FDT `reg`, SE4 GCC vote/root-clock, touch
+  TLMM config, and FocalTech reset/IRQ sequencing tests pass under strict GCC
+  and Clang ASan/UBSan builds; the XNU integration and hardware path remain
+  incomplete.
 - The selected 23G90 OS and SystemOS AEA members were fetched with ZIP CRC
-  validation and decrypted successfully. Both outputs are APFS containers, but a
-  loader-compatible assembled volume has not been produced or boot-tested.
-- The exact XNU 12377 build attempt reaches generated-header bootstrap and stops
-  at the host IIG shim's missing `IOExtensiblePaniclog` output. No fabricated
-  header, stub implementation, kernel image, or boot artifact is being treated as
-  a workaround.
+  validation and decrypted successfully. Each file is one plaintext APFS
+  container that fills the file: OS `0x245a00` × 4096 = 9,758,048,256 bytes,
+  SystemOS `0x139a00` × 4096 = 5,261,754,368 bytes. On the disabled DSU the
+  cryptex starts at logical byte 9,758,048,256. There is no padding between
+  them. The tail after the cryptex is zeros.
+- The Linux IIG stop is cleared for the pinned k60pro tree only. GitHub Actions
+  run `51579795997` completed successfully and uploaded
+  `mach.development.bcm2837`, a Mach-O arm64 executable whose version string is
+  `Darwin Kernel Version 25.6.0` and which contains `IOExtensiblePaniclog`. It
+  has no `iPhone18,3`, `V57AP`, or `t8150` identity. It was not written to the
+  phone and must not be booted.
 - On the Phase 0 phone, GPIO 33 is the live `fts_reset_gpio` output and GPIO 39
   is the live edge-triggered `fts_ts` IRQ. Mux, drive, and bias were not read:
   this kernel has neither debugfs nor a `/dev/mem` driver. No register write or
   SPI transaction was issued.
-- No `fastboot` command, partition write, slot change, or device boot was run for
-  Phase 1. The GPT baseline remains the pre-experiment reference.
+- The existing DSU was replaced through `gsi_tool` and left disabled. No
+  partition-table change or direct partition write was run. The only `fastboot`
+  commands for Phase 1 were four RAM `boot`s of the loader, each followed by
+  `reboot`. The GPT baseline matched before and after each.
+- The Alioth loader now keeps both containers on the `system_gsi` extents instead
+  of RAM-copying the first one. `oem dsu volumes` reports the two NXSB offsets
+  and, when the name is free, `darwin alias ios_os, read only`. With `ufs=2` it
+  publishes read-only virtual partitions `system_gsi`, `ios_os`, `ios_cryptex`,
+  and that darwin alias (never a write target, not a GPT partition), adds
+  `dsu_vol=` and `rootdev=ufs_ios_os` when the payload did not set them, and
+  refuses a RAM copy of a two-container image. Host coverage is
+  `tests/alioth_dsu_volumes_test.c` and `tests/alioth_dsu_root_test.c`. A fourth
+  RAM boot's `oem identity` reported `V57 V57AP iPhone18,3 t8150` and
+  `chip 8150 board 08`; volumes still reported the NXSB offsets and
+  `darwin alias ios_os, read only`; probe was OKAY. The loader DT no longer
+  presents iPhone10,3 / t8015 / chip-id 0x8015. It adds `fbwidth=1125 fbheight=2436`
+  and `/arm-io alioth=1`. Android came back, the DSU stayed disabled, slot `_a`,
+  and the GPT baseline still matches. No kernel was started. There is still no
+  Alioth xnu-12377 image.
 
 ## Kernel baseline
 
 - The required upstream baseline is Apple XNU `xnu-12377.121.6`, peeled commit
   `ac9718fb1af618d5ce8678d0dc6e8a58f252216f`. The tag object and commit are distinct.
-- At inspected `k60pro-ios26-adaptation` revision `f819a695aef99f453ba3bfaa92d16bc39bae6ae5`,
-  `xnu/` is the older `xnu-8796.121.2` path and `xnu26/` is the
-  `xnu-12377.121.6` path. Only the latter is a candidate base; the older path must not
-  be used for this port.
-- This repository does not yet contain an applied `xnu-12377.121.6` tree or an Alioth
-  XNU integration patch. `kernel/bsd/dev/alioth/alioth_touch.c` is still a standalone
-  report parser, not an XNU SPI driver.
+- At inspected `k60pro-ios26-adaptation` revision `c4ab3613050480c916f6fc2dbc209e3cfbccf934`,
+  `apply.sh` produced `/tmp/xnu-12377.121.6` on branch `redwood26` (provenance
+  `e9dfbf91977d53a5b21a9096f2aaac87dc70ed297bf2b82a071acb86180256a2`, 78 pieces).
+  That tree already contains `bsd/dev/redwood_ufs.c`, which talks to this loader's
+  `RDWBLOCK` v3 page and creates `/dev/ufs_NAME`. Alioth's GIC relative pair is
+  the same as that tree's redwood detect (`0x17600000` / `0x17660000`), so
+  `platform_blocks_legacy_drivers()` does **not** trip on this phone. GPU/Goodix
+  still need boot args; do not pass `adreno=`, `gpu=`, or `touchscreen=`. Do not
+  boot that kernel until an Alioth discriminator (`chip-id 0x8150` or
+  `/arm-io alioth=1`) gates those paths. `tools/alioth_xnu_overlay.sh`
+  inserts that guard and the V57 `pe_init` apply into an applied tree.
+  `.github/workflows/build-alioth-xnu-12377.yml` is the macOS runner entry
+  for that overlay; it is not on the default branch until it is pushed, so
+  it cannot be dispatched yet. The k30pro
+  `k30pro-ios26-core-fixes.patch` does not apply to this tree (missing
+  `bsd/dev/star/*`; `kern_exec.c` and `sleh.c` contexts differ). Do not force it.
+  Do not boot this tree's BCM2837 artifact or an unmodified socrates kernel.
+- `kernel/bsd/dev/alioth/alioth_identity.h` holds the locked V57 identity and
+  1125×2436 framebuffer rewrite; `alioth_dsu_root.h` parses `dsu_vol=` and names
+  `ufs_ios_os`. Host tests pass. `tools/alioth_pe_identity.py` can insert the
+  apply into a copy of `pe_init.c`; it does not compile XNU. Neither header is
+  in `bsd/conf/files`. There is still no linked Alioth xnu-12377 image.
+  `alioth_touch.c` is still a standalone report parser, not an XNU SPI driver.
 
 ## Touch protocol evidence
 
@@ -210,6 +249,18 @@ present in the live DT states. Offsets are relative to the TLMM window at
 - GPIO 8/9/10 have identical configuration. A TLMM readback cannot identify
   MISO, MOSI, or clock. The legacy K40 overlay's assignment remains unverified.
 
+`alioth_fts_gpio.c` sequences only GPIO 33 and GPIO 39. It does not program
+mux, drive, or bias; that remains `alioth_tlmm_apply()`. Reset follows
+`fts_reset_proc`: output 0, wait 1 ms, output 1, then `hold_ms` if non-zero.
+Level is written to the io register before output-enable, matching
+`msm_gpio_direction_output`. IRQ prepare forces GPIO 39 to input and writes the
+Kona width-2 falling encoding (detection 2, polarity 1, target KPSS 3, raw
+status left set) into `0x527008`. The summary enable bit is left clear. Ack
+writes status bit 0 to 0 because this pingroup does not set `intr_ack_high`.
+Falling-edge plus oneshot comes from the focaltech source overwriting the DT
+flags. The live IRQ type was `edge`; polarity was not exposed. Oneshot is not
+a TLMM bit. No wake register is written.
+
 ## Live pin and IRQ check
 
 Read-only check on the Phase 0 phone (`ro.product.device=alioth`,
@@ -256,30 +307,51 @@ clang -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined \
   -fno-omit-frame-pointer tests/alioth_tlmm_test.c \
   kernel/bsd/dev/alioth/alioth_tlmm.c -o /tmp/alioth_tlmm_test_san && \
   /tmp/alioth_tlmm_test_san
+gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_fts_gpio_test.c \
+  kernel/bsd/dev/alioth/alioth_fts_gpio.c -o /tmp/alioth_fts_gpio_test && \
+  /tmp/alioth_fts_gpio_test
+clang -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined \
+  -fno-omit-frame-pointer tests/alioth_fts_gpio_test.c \
+  kernel/bsd/dev/alioth/alioth_fts_gpio.c -o /tmp/alioth_fts_gpio_test_san && \
+  /tmp/alioth_fts_gpio_test_san
 ```
 
 ## Remaining Phase 1 work
 
+- Live DT on this phone, read only, matches the board facts already in the host
+  code: SE4 `0x990000`/`0x4000`, clocks 96/132/133, device max 10 MHz, GPIO 33
+  active-high reset, GPIO 39 IRQ, `ldoc1` fixed at 1.8 V, `ldoc10` init 3.0 V
+  with max 3.3 V, `apps_rsc` drv-2 at `0x18220000` with TCS offset `0xd00`,
+  cmd-db at `0x80860000`/`0x20000`. GPIO 8/9/10 are one `qup4` group; the DT
+  still does not name them. The IRQ specifier is `<39 0x2008>`. Its low nibble
+  is `IRQ_TYPE_LEVEL_LOW`; bit 13 is undefined in this kernel's headers. The
+  installed `fts_ts` IRQ remains type `edge` because the driver overwrites the
+  flags. Do not treat either as a measured wire polarity.
 - GPIO 33 is the live reset output and GPIO 39 is the live edge IRQ. Bus
   signal order is still unknown: this kernel exposes neither debugfs nor
   `/dev/mem`, so mux/drive/bias were not read. Do not assign GPIO 8/9/10 from
   the legacy K40 overlay unless a later probe distinguishes them. Do not read
   the SE window while its runtime status is suspended.
-- Add safe device initialization for GPIO 33 reset, GPIO 39 interrupt, and the two
-  supplies. Wire the host-validated CMD DB resolver into XNU, resolve resources
-  dynamically, then validate RPMh transactions; do not assume addresses from a
+- GPIO 33 reset and GPIO 39 falling-edge setup now have a host-tested sequencer.
+  It is not called from XNU and has not touched the phone. Next supply step: wire
+  the host-validated CMD DB resolver into XNU, resolve `ldoc1` / `ldoc10`
+  dynamically, then validate RPMh transactions. Do not assume addresses from a
   different PMIC or board.
 - Add the XNU thread, `bsd/conf/files` and boot-init integration, and lifecycle
   handling for return to the loader. Then build and test touch delivery on hardware.
-- The Linux IIG stop is not an Alioth code bug. `IOExtensiblePaniclog` is generated
-  by Xcode's `iig` on macOS. k60pro already produced this kernel on a GitHub
-  macOS runner (run 43538811325, commit `c4ab361`). A `workflow_dispatch` job in
-  this repo checks out that same tree and repeats that build. Its artifact is a
-  toolchain proof, not an Alioth image, and must not be booted.
-- LZBITMAP has a third-party decoder: `eafer/libzbitmap`, used by HakiOS `unzbm`
-  to inflate the resource-fork streams `7z` leaves behind. That still does not
-  assemble a loader-readable volume.
-- Build with the exact XNU 12377 adaptation. No full-kernel build has completed. The referenced
+- Run `51579795997` repeated the pinned k60pro build and linked it. That artifact
+  is a BCM2837 toolchain proof, not an Alioth image. Do not copy it into the DSU
+  and do not boot it. An Alioth image still needs this board layer inside an
+  xnu-12377 tree.
+- LZBITMAP inflate is proven on one SystemOS file, not on a loader volume.
+  `7z` 26.06 exits 2 with `Unsupported Method` but still writes the empty file
+  plus `com.apple.decmpfs` and `com.apple.ResourceFork`. For
+  `localizedStrings.js` the decmpfs header is `fpmc`, type 14, uncompressed
+  size 487. HakiOS `unzbm` (`eafer/libzbitmap`) inflated that resource fork to
+  487 UTF-8 bytes and removed the attribute files. Extracted Apple contents
+  stay out of this repo. The OS root is mostly `ZLIB-rsrc` / `COPY-attr`, not
+  ZBM. Inflation does not assemble a loader-readable volume.
+- Build an Alioth image from the exact XNU 12377 adaptation. The pinned k60pro tree has now linked on macOS; this board layer is not in that tree. The referenced
   `xnu26/build-macos.sh` flow expects Xcode; this Linux host has Clang 23.1.7, `ld64.lld`,
   and Theos' iPhoneOS 16.5 SDK but no Xcode. A separate HakiOS Linux build flow targets
   XNU 12377 with that SDK, but it uses a different patch/overlay stack and is not yet a
@@ -288,6 +360,14 @@ clang -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined \
   header generation, then stopped because the host IIG shim has no 12377-generated
   `IOExtensiblePaniclog` header. No kernel object or linked image was produced; the unsupported
   IIG workaround is not to be guessed or silently stubbed.
+- The phone's DSU now holds the 23G90 images and is disabled. `system_gsi` is
+  15 GiB: OS root at offset 0 (9,758,048,256 bytes), SystemOS cryptex immediately
+  after it (5,261,754,368 bytes), then zeros. `userdata_gsi` is the 2 GiB
+  system-only placeholder. Install and disable both returned 0. The raw
+  userdata extents start with the OS-root magic and the cryptex magic at that
+  offset. `system_gsi` is 483 extents; a loader with a lower extent cap cannot
+  read it. This is not a mounted volume and has not been booted. Do not enable
+  the DSU from Android's DSU Loader UI.
 - The 23G90 archive metadata and BuildManifest are available. Both selected AEA
   members are CRC-verified and decrypted, and the OS root's `SystemVersion.plist`
   identifies `26.6.2` / `23G90`. The root and SystemOS images still need a

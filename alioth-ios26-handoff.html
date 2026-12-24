@@ -338,11 +338,12 @@ partition table unchanged.</pre>
     <p><strong>仍未过 Phase 1。</strong> 当前 checkpoint 只记录已验证的 groundwork；没有完整 XNU 镜像、设备启动、SpringBoard、触摸拖动或两轮 <code>fastboot boot</code> 验收证据。</p>
   </div>
   <ul>
-    <li>已完成 host-side 触摸协议、GENI FIFO、CMD DB、FDT <code>reg</code>、SE4 GCC 投票/根时钟和触摸 TLMM 配置；严格 GCC 与 Clang ASan/UBSan 测试通过。DFS 打开时不改写 RCG。GPIO 8/9/10 电气配置相同，不能据此区分 MISO/MOSI/CLK。它们尚未接入可启动的 XNU 板级驱动。</li>
+    <li>已完成 host-side 触摸协议、GENI FIFO、CMD DB、FDT <code>reg</code>、SE4 GCC 投票/根时钟、触摸 TLMM 配置，以及 GPIO 33 复位脉冲和 GPIO 39 下降沿配置；严格 GCC 与 Clang ASan/UBSan 测试通过。DFS 打开时不改写 RCG。GPIO 8/9/10 电气配置相同，不能据此区分 MISO/MOSI/CLK。下降沿来自 focaltech 源码改写 DT 标志，不是实机极性读回；中断使能位保持关闭。这些都尚未接入可启动的 XNU 板级驱动。</li>
     <li>同一台 Phase 0 手机上做了只读核对：GPIO 33 是 <code>fts_reset_gpio</code> 输出，GPIO 39 是 <code>fts_irq_gpio</code>，IRQ 395 为 edge、<code>msmgpio</code> hwirq 39。该内核没有 debugfs，也没有 <code>/dev/mem</code>，mux/drive/bias 仍未读到。SPI 控制器当时处于 runtime suspend。没有写寄存器，没有发 SPI 事务。</li>
-    <li>23G90 的 SystemOS 与 OS root AEA 均已按 ZIP CRC 校验并解密为 APFS；OS root 读取到 <code>26.6.2</code> / <code>23G90</code>。尚未生成 loader 可读的合成卷或做启动验证。</li>
-    <li>精确 XNU 12377 构建已到生成头 bootstrap，随后被 Linux IIG shim 缺少 <code>IOExtensiblePaniclog</code> 生成头阻断；不伪造头文件或空实现掩盖该问题。</li>
-    <li>Phase 1 期间没有执行 <code>fastboot</code>、刷写、切槽、分区修改或设备启动；GPT 基线仍是启动实验前的唯一比较基准。</li>
+    <li>23G90 的 SystemOS 与 OS root AEA 均已按 ZIP CRC 校验并解密为 APFS；OS root 读取到 <code>26.6.2</code> / <code>23G90</code>。<code>7z</code> 26.06 不能解码 ZBM，但会留下 decmpfs 和 resource fork；<code>unzbm</code> 已把一个 487 字节的 SystemOS 文件解到声明大小。这仍不是 loader 可读的合成卷，也没有启动验证。</li>
+    <li>macOS runner <code>51579795997</code> 已链出 pinned k60pro 的 <code>mach.development.bcm2837</code>（Darwin 25.6.0，含 <code>IOExtensiblePaniclog</code>）。它没有 V57 / iPhone18,3 身份，不是 Alioth 镜像，没有写入 DSU，也不能启动。</li>
+    <li>现有 DSU 已用 <code>gsi_tool</code> 换掉并保持 disabled：<code>system_gsi</code> 15 GiB。两个文件各自就是一个填满文件的 APFS 容器：OS 9,758,048,256 字节，SystemOS cryptex 从逻辑偏移 9,758,048,256 起，5,261,754,368 字节。中间没有填充。没有 <code>fastboot</code>、没有改分区表、没有直接写分区，也没有启动。</li>
+    <li>Alioth loader 不再把第一个容器拷进 RAM。两容器镜像上 <code>oem dsu load</code> 和 one-shot 会拒绝；<code>oem dsu volumes</code> 报告两个 NXSB 偏移，并在名字空闲时回报 <code>darwin alias ios_os, read only</code>。<code>ufs=2</code> 时把只读虚拟分区 <code>system_gsi</code>、<code>ios_os</code>、<code>ios_cryptex</code> 以及该 darwin 别名交给内核（不是 GPT 分区，也不是写目标），命令行放 <code>dsu_vol=</code>、<code>rootdev=ufs_ios_os</code> 和 <code>fbwidth=1125 fbheight=2436</code>。四次只读 <code>fastboot boot</code>：volumes/probe 仍 OKAY；第四次 <code>oem identity</code> 回报 <code>V57 V57AP iPhone18,3 t8150</code> 和 <code>chip 8150 board 08</code>。loader DT 不再报 iPhone10,3 / t8015 / chip-id 0x8015。GIC 相对寄存器与 k60pro 的 redwood 检测碰撞，所以不能单靠 GIC 打开 redwood 驱动；<code>/arm-io alioth=1</code> 和 chip-id 0x8150 是判别。随后都重启回 Android，DSU 仍 disabled，分区表与探针前一致。没有启动内核，没有挂载，没有 SpringBoard。仍然没有能挂载这两卷的 Alioth xnu-12377 镜像。</li>
   </ul>
 
   <h2 id="locked">已经定下的决定</h2>
@@ -449,7 +450,7 @@ adb shell su -c 'ls /vendor/firmware | grep -E "a650|qca6390|amss|bdwlan|regdb"'
   <p>目标是看见 SpringBoard，手指能拖图标，<code>fastboot boot</code> 重启后 Android 和分区表与探针前一致。</p>
   <h3>内核</h3>
   <ol>
-    <li>按 lmi <code>docs/BUILD.md</code> 准备 iOS 26 树（k60pro 那棵），打上 <code>patches/kernel/k30pro-ios26-core-fixes.patch</code>。PAC JIT、FIPS 门、4K pager 必须在。</li>
+    <li>按 lmi <code>docs/BUILD.md</code> 准备 iOS 26 树（k60pro 那棵）。<code>patches/kernel/k30pro-ios26-core-fixes.patch</code> 对 pinned k60pro 已应用树打不上（缺 <code>bsd/dev/star/*</code>，<code>kern_exec.c</code> / <code>sleh.c</code> 上下文不同），不要强行 apply。那棵树已有 PAC 处理和 <code>redwood_ufs.c</code>。身份用仓库里的 <code>alioth_identity.h</code>，不要抄 lmi 脚本里的 MG6K4 / A3258 / iPhone17 额外字段，也不要用它的 <code>rootdev=ufs_darwin</code> GPT 路径。</li>
     <li>把 <code>kernel/bsd/dev/lmi/</code> 拷进树里当模板，改名为 alioth 的目录。只改探针推翻的常量：GPU 固件加载地址、CPU OPP、触摸 GPIO 和芯片 ID、面板时序。</li>
     <li>身份注入照 <code>scripts/build_boot_img.py</code>：<code>PE_init_platform</code> 报 <code>V57 / V57AP / iPhone18,3</code>，启动参数带 <code>fbwidth=1125 fbheight=2436</code>。显示扫描仍用 iOS 26 树里的 annibale/star 路径。hakios 的显示驱动只贡献 DCS 序列和缩放事实（引擎把 1125×2436 缩到 1080×2400，帧走 VIG0 翻页）。</li>
     <li>触摸按 <code>lmi_touch_probe.c</code> 的写法重写传输，报告格式以这台 IC 的 Linux 驱动为准。电源键和音量键先接上，振动可以后做。</li>
