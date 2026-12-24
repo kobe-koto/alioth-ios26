@@ -80,9 +80,11 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   `BSD root: ufs_ios_os via redwood_ufs` and 123 UFS partitions.
   Checkpoint 66 after `bsd_init()` still dropped USB. Run `51644645772`
   added 78–80: checkpoint 78 after `vfs_mountroot` also dropped USB, so
-  the hang is inside `vfs_mountroot` / `apfs_mountroot`. Checkpoints 81–84
-  bisect APFS entry, first UFS strategy, first loader answer, and mount
-  failure. Not a Phase 1 pass.
+  the hang is inside `vfs_mountroot` / `apfs_mountroot`. Run `51647420561`
+  returned 81 (`apfs_mount_common`) and 82 (first `ufs_strategy`); 83
+  (first loader answer) dropped USB. The mailbox write may not be visible
+  to core 0. Overlay now cleans the ask/answer lines and adds checkpoint
+  85 on the first IOSleep in that wait. Not a Phase 1 pass.
   DSU stayed disabled, slot `_a`, GPT unchanged. No flash. Not a Phase 1 pass.
 
 ## Kernel baseline

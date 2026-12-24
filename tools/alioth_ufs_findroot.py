@@ -167,6 +167,49 @@ APFS_NEW = (
 )
 
 
+UFS_WAIT_OLD = """	__asm__ volatile (\"dmb sy\" ::: \"memory\");
+	ufs_page->ask.request = seq;
+	__asm__ volatile (\"dmb sy\" ::: \"memory\");
+
+	started = mach_absolute_time();
+	while (ufs_page->answer.answered != seq) {
+		/* spin briefly for a quick answer, then sleep a millisecond at a time */
+		uint64_t us;
+
+		absolutetime_to_nanoseconds(mach_absolute_time() - started, &us);
+		us /= 1000;
+		if (us < 2000) {
+"""
+UFS_WAIT_NEW = """	__asm__ volatile (\"dmb sy\" ::: \"memory\");
+	ufs_page->ask.request = seq;
+	__asm__ volatile (\"dsb sy\" ::: \"memory\");
+	FlushPoC_DcacheRegion((vm_offset_t)(uintptr_t)(void *)&ufs_page->ask, sizeof(ufs_page->ask));
+
+	started = mach_absolute_time();
+	while (ufs_page->answer.answered != seq) {
+		FlushPoC_DcacheRegion((vm_offset_t)(uintptr_t)(void *)&ufs_page->answer, sizeof(ufs_page->answer));
+		/* spin briefly for a quick answer, then sleep a millisecond at a time */
+		uint64_t us;
+
+		absolutetime_to_nanoseconds(mach_absolute_time() - started, &us);
+		us /= 1000;
+		if (us < 2000) {
+"""
+UFS_SLEEP_OLD = "\t\tIOSleep(1);\n\t\tif (++waited_ms > UFS_TIMEOUT_MS) {\n"
+UFS_SLEEP_NEW = (
+    "\t\t{\n"
+    "\t\t\textern void loader_checkpoint(uint64_t n);\n"
+    "\t\t\tstatic int slept;\n"
+    "\t\t\tif (!slept) {\n"
+    "\t\t\t\tslept = 1;\n"
+    "\t\t\t\tloader_checkpoint(85);\n"
+    "\t\t\t}\n"
+    "\t\t}\n"
+    "\t\tIOSleep(1);\n"
+    "\t\tif (++waited_ms > UFS_TIMEOUT_MS) {\n"
+)
+
+
 def transform_ufs(source: str) -> str:
     if UFS_FN_MARKER not in source or "if (ufs_ready)" not in source:
         if source.count(UFS_FN_ANCHOR) != 1:
@@ -175,6 +218,14 @@ def transform_ufs(source: str) -> str:
             raise SystemExit("redwood_ufs_init shared-page probe not found once")
         source = source.replace(UFS_FN_ANCHOR, UFS_FN_ANCHOR + UFS_FN, 1)
         source = source.replace(UFS_INIT_OLD, UFS_INIT_NEW, 1)
+    if "FlushPoC_DcacheRegion((vm_offset_t)(uintptr_t)(void *)&ufs_page->ask" not in source:
+        if source.count(UFS_WAIT_OLD) != 1:
+            raise SystemExit("ufs_request wait loop not found once")
+        source = source.replace(UFS_WAIT_OLD, UFS_WAIT_NEW, 1)
+    if "loader_checkpoint(85)" not in source:
+        if source.count(UFS_SLEEP_OLD) != 1:
+            raise SystemExit("ufs_request IOSleep wait not found once")
+        source = source.replace(UFS_SLEEP_OLD, UFS_SLEEP_NEW, 1)
     if "loader_checkpoint(83)" not in source:
         if source.count(UFS_REQ_OLD) != 1:
             raise SystemExit("ufs_request status check not found once")
