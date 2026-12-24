@@ -1,6 +1,6 @@
 # Alioth Phase 1 status
 
-**Phase 1 groundwork only. No device kernel boot, SpringBoard, or Phase 1 acceptance has happened.**
+**Phase 1 groundwork only. No SpringBoard, no kernel banner on screen, and no Phase 1 acceptance.**
 Phase 0 remains the only passed gate; its device-specific evidence is in
 [`alioth-phase0-probe.md`](alioth-phase0-probe.md).
 
@@ -30,8 +30,9 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   `iPhone18,3`, `t8150`, and `redwood_ufs`. No `iPhone10,3` / `D22` / `t8015`.
   The k60pro build still uses `MACHINE=BCM2837`; this is not a flash target.
   Parser strings `gpu=` / `touchscreen=` / `adreno` remain in the image — do
-  not pass those boot args. Host-packed run payload is `ufs=2` only. GPT still
-  matches the Phase 0 baseline. The overlay kernel has not been started.
+  not pass those boot args. Host-packed run payload is `ufs=2` only (loader
+  adds `debug=0x8 cpus=1 dsu_vol= rootdev=ufs_ios_os fbwidth=1125
+  fbheight=2436`). GPT still matches the Phase 0 baseline.
 - On the Phase 0 phone, GPIO 33 is the live `fts_reset_gpio` output and GPIO 39
   is the live edge-triggered `fts_ts` IRQ. Mux, drive, and bias were not read:
   this kernel has neither debugfs nor a `/dev/mem` driver. No register write or
@@ -52,8 +53,16 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   `chip 8150 board 08`; volumes still reported the NXSB offsets and
   `darwin alias ios_os, read only`; probe was OKAY. The loader DT no longer
   presents iPhone10,3 / t8015 / chip-id 0x8015. It adds `fbwidth=1125 fbheight=2436`
-  and `/arm-io alioth=1`. Android came back, the DSU stayed disabled, slot `_a`,
-  and the GPT baseline still matches. No kernel was started.
+  and `/arm-io alioth=1`. Further RAM `fastboot boot`s of that loader, then
+  `fastboot stage` of the overlay kernel and `oem run N`, reached
+  `loader_checkpoint` 1–5 (`start_first_cpu`) and 10–21 (`arm_init` through
+  `PE_init_platform`, `arm_vm_init`, `serial_init`, kprintf/console, immediately
+  before `machine_startup`). Each of those returned `checkpoint N 0` with the
+  loader USB still up. `oem run 0` (no checkpoint) and
+  `loader_return_after=8` both dropped USB; Android came back via bootloader
+  reset. Kernel log bytes stayed 0 through checkpoint 21. `machine_startup` →
+  `kernel_bootstrap` is the current wall. DSU stayed disabled, slot `_a`, GPT
+  unchanged. No flash. Not a Phase 1 pass.
 
 ## Kernel baseline
 
@@ -81,8 +90,8 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   1125×2436 framebuffer rewrite; `alioth_dsu_root.h` parses `dsu_vol=` and names
   `ufs_ios_os`. Host tests pass. `tools/alioth_pe_identity.py` inserts the apply into
   a copy of `pe_init.c` without `strstr`. Neither header is
-  in `bsd/conf/files`. The overlay kernel is linked; it has not been
-  started on the phone.
+  in `bsd/conf/files`. The overlay kernel returned from `arm_init`
+  checkpoint 21 on the phone; `kernel_bootstrap` has not.
   `alioth_touch.c` is still a standalone report parser, not an XNU SPI driver.
 
 ## Touch protocol evidence
