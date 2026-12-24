@@ -11,6 +11,8 @@ test -f "$SRC/osfmk/arm64/machine_routines.c"
 test -f "$SRC/osfmk/kern/startup.c"
 test -f "$SRC/bsd/kern/bsd_init.c"
 test -f "$SRC/iokit/bsddev/IOKitBSDInit.cpp"
+test -f "$SRC/bsd/dev/redwood_ufs.c"
+test -f "$SRC/bsd/sys/redwood_input.h"
 mkdir -p "$SRC/bsd/dev/alioth"
 cp "$ROOT/kernel/bsd/dev/alioth/alioth_identity.h" "$SRC/bsd/dev/alioth/"
 cp "$ROOT/kernel/bsd/dev/alioth/alioth_platform.h" "$SRC/bsd/dev/alioth/"
@@ -22,17 +24,25 @@ python3 "$ROOT/tools/alioth_bootstrap_cp.py" --in-place "$SRC/osfmk/arm64/machin
 python3 "$ROOT/tools/alioth_bootstrap_cp.py" --in-place "$SRC/osfmk/kern/startup.c"
 python3 "$ROOT/tools/alioth_bootstrap_cp.py" --in-place "$SRC/bsd/kern/bsd_init.c"
 python3 "$ROOT/tools/alioth_ufs_rootwait.py" --in-place "$SRC/iokit/bsddev/IOKitBSDInit.cpp"
+python3 "$ROOT/tools/alioth_ufs_findroot.py" --in-place "$SRC/bsd/dev/redwood_ufs.c"
+python3 "$ROOT/tools/alioth_ufs_findroot.py" --in-place "$SRC/bsd/sys/redwood_input.h"
+python3 "$ROOT/tools/alioth_ufs_findroot.py" --in-place "$SRC/iokit/bsddev/IOKitBSDInit.cpp"
+python3 "$ROOT/tools/alioth_ufs_findroot.py" --in-place "$SRC/bsd/kern/bsd_init.c"
 grep -q alioth_identity_apply "$SRC/pexpert/arm/pe_init.c"
 grep -q platform_is_alioth "$SRC/bsd/dev/redwood_input.c"
 grep -q 'loader_checkpoint(48)' "$SRC/osfmk/arm64/machine_routines.c"
 grep -q 'loader_checkpoint(50)' "$SRC/osfmk/kern/startup.c"
 grep -q 'loader_checkpoint(67)' "$SRC/bsd/kern/bsd_init.c"
 grep -q "rdEarly\\[3\\] == '_'" "$SRC/iokit/bsddev/IOKitBSDInit.cpp"
+grep -q redwood_ufs_find_root "$SRC/bsd/dev/redwood_ufs.c"
+grep -q redwood_ufs_find_root "$SRC/iokit/bsddev/IOKitBSDInit.cpp"
+grep -q 'redwood_ufs_init();' "$SRC/bsd/kern/bsd_init.c"
 # k60pro build-macos.sh compares the applied tree to xnu26/files. Keep those copies
 # identical after the overlay or provenance refuses to compile.
 if [ -n "$REPO" ]; then
   for base in "$REPO/xnu26/files" "$REPO/xnu/files"; do
-    for rel in bsd/dev/redwood_input.c pexpert/arm/pe_init.c \
+    for rel in bsd/dev/redwood_input.c bsd/dev/redwood_ufs.c \
+        bsd/sys/redwood_input.h pexpert/arm/pe_init.c \
         osfmk/arm64/machine_routines.c osfmk/kern/startup.c bsd/kern/bsd_init.c \
         iokit/bsddev/IOKitBSDInit.cpp; do
       if [ -f "$base/$rel" ]; then
@@ -42,4 +52,4 @@ if [ -n "$REPO" ]; then
   done
   python3 -B "$REPO/tools/k60pro/prepare_kernel_provenance.py" --repo "$REPO" --tree "$SRC" --record-tree
 fi
-echo "alioth_xnu_overlay.sh: identity, legacy guard, bootstrap checkpoints applied in $SRC"
+echo "alioth_xnu_overlay.sh: identity, legacy guard, bootstrap checkpoints, ufs find_root applied in $SRC"

@@ -72,8 +72,10 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   `bsd_bufferinit`, `vfsinit`, `bsd_autoconf`). Checkpoint 77 after
   `setconf()` / `IOFindBSDRoot` dropped USB. Shortening the IOBSD wait
   for `ufs_` (run `51635349967`) did not help: checkpoint 77 still
-  dropped USB in a few seconds. Current wall: `IOFindBSDRoot` with
-  `rootdev=ufs_ios_os`.
+  dropped USB in a few seconds. `redwood_ufs` publishes devfs nodes, not
+  IOMedia named `ufs_ios_os`, and `redwood_ufs_init` ran after `setconf`.
+  The overlay now inits UFS before `setconf` and short-circuits
+  `IOFindBSDRoot` onto that bdev. Not yet RAM-proven.
   DSU stayed disabled, slot `_a`, GPT unchanged. No flash. Not a Phase 1 pass.
 
 ## Kernel baseline

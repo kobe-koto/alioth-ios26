@@ -114,7 +114,9 @@ one the k60pro tree calls redwood. GIC alone must not enable those drivers.
 Host coverage: `tests/alioth_platform_test.c`.
 `tools/alioth_xnu_overlay.sh` copies these headers into an applied
 xnu-12377 tree, patches `pe_init.c`, makes `platform_blocks_legacy_drivers`
-return true on chip-id 0x8150 or `/arm-io alioth=1`, and inserts
-`loader_checkpoint` 48–66 around `machine_startup` / `kernel_bootstrap` /
-`kernel_bootstrap_thread`.
-It does not compile.
+return true on chip-id 0x8150 or `/arm-io alioth=1`, inserts
+`loader_checkpoint` 48–77 around `machine_startup` / `kernel_bootstrap` /
+`kernel_bootstrap_thread` / `bsd_init`, shortens the IOBSD wait for a
+`ufs_` rootdev, calls `redwood_ufs_init` before `setconf`, and makes
+`IOFindBSDRoot` return the redwood UFS bdev for `ufs_*` / `disk1s1`
+instead of waiting for IOMedia. It does not compile.

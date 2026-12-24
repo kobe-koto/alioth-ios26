@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Point IOFindBSDRoot at the redwood UFS bdev instead of IOMedia.
+
+redwood_ufs publishes /dev/ufs_NAME and disk1s1 aliases, not IOMedia
+named ufs_ios_os. setconf currently runs before redwood_ufs_init, so
+even a lookup would miss. This transform:
+
+- returns from redwood_ufs_init if it already ran
+- adds redwood_ufs_find_root(ufs_*/disk1s1 -> makedev)
+- calls redwood_ufs_init before setconf
+- makes IOFindBSDRoot return that bdev without waitForService
+
+Does not compile, stub IOExtensiblePaniclog, or boot.
+"""
+from __future__ import annotations
+
+import argparse
+import pathlib
+import sys
+
+UFS_FN_MARKER = "redwood_ufs_find_root"
+UFS_INIT_OLD = """	vm_offset_t base;
+
+	if (!PE_parse_boot_argn("ufs_shared_pa", &pa, sizeof(pa)) || pa == 0) {
+"""
+UFS_INIT_NEW = """	vm_offset_t base;
+
+	if (ufs_ready) {
+		return;
+	}
+	if (!PE_parse_boot_argn("ufs_shared_pa", &pa, sizeof(pa)) || pa == 0) {
+"""
+UFS_FN = r'''
+int
+redwood_ufs_find_root(const char *name, dev_t *out)
+{
+	const char *p;
+	uint32_t i;
+	int minor;
+
+	if (!ufs_ready || name == NULL || out == NULL || ufs_bmajor < 0 || ufs_page == NULL) {
+		return 0;
+	}
+	p = name;
+	if (p[0] == '*') {
+		p++;
+	}
+	if (p[0] == '/' && p[1] == 'd' && p[2] == 'e' && p[3] == 'v' && p[4] == '/') {
+		p += 5;
+	}
+	if (strcmp(p, "disk1s1") == 0) {
+		minor = ufs_darwin_part;
+		if (minor < 0) {
+			return 0;
+		}
+		*out = makedev(ufs_bmajor, minor);
+		return 1;
+	}
+	if (strncmp(p, "ufs_", 4) != 0) {
+		return 0;
+	}
+	p += 4;
+	for (i = 0; i < ufs_parts; i++) {
+		if (ufs_page->part[i].flags & BLOCK_PART_UNIT) {
+			continue;
+		}
+		if (strcmp((const char *)ufs_page->part[i].name, p) == 0) {
+			*out = makedev(ufs_bmajor, (int)i);
+			return 1;
+		}
+	}
+	return 0;
+}
+
+'''
+UFS_FN_ANCHOR = "/* ---- bringing it up ---- */\n"
+
+HDR_OLD = (
+    "void redwood_ufs_init(void);           "
+    "/* ufs=2 to xnuloader: the phone's storage, read only, through the loader (ufs_shared_pa=) */\n"
+)
+HDR_NEW = (
+    "void redwood_ufs_init(void);           "
+    "/* ufs=2 to xnuloader: the phone's storage, read only, through the loader (ufs_shared_pa=) */\n"
+    "int redwood_ufs_find_root(const char *name, dev_t *out); "
+    "/* ufs_* / disk1s1 -> the loader's bdev; no IOMedia */\n"
+)
+
+BSD_OLD = '\t\tbsd_init_kprintf("calling setconf\\n");\n\t\tsetconf();\n'
+BSD_NEW = (
+    '\t\tbsd_init_kprintf("calling setconf\\n");\n'
+    "\t\tredwood_ufs_init();\n"
+    "\t\tsetconf();\n"
+)
+BSD_MARKER = "redwood_ufs_init();\n\t\tsetconf();"
+
+IOKIT_DECL_OLD = "extern int mdevgetrange(int devid, uint64_t *base, uint64_t *size);\n"
+IOKIT_DECL_NEW = (
+    "extern int mdevgetrange(int devid, uint64_t *base, uint64_t *size);\n"
+    "extern int redwood_ufs_find_root(const char *name, dev_t *out);\n"
+)
+IOKIT_STALL_OLD = (
+    "\t// stall here for anyone matching on the IOBSD resource to finish (filesystems)\n"
+    "\tmatching = IOService::serviceMatching(gIOResourcesKey);\n"
+)
+IOKIT_STALL_NEW = (
+    "\t{\n"
+    "\t\tchar rdUfs[kMaxBootVar];\n"
+    "\t\tdev_t ufsdev = 0;\n"
+    "\n"
+    '\t\trdUfs[0] = 0;\n'
+    '\t\tif ((PE_parse_boot_argn("rd", rdUfs, sizeof(rdUfs)) ||\n'
+    '\t\t    PE_parse_boot_argn("rootdev", rdUfs, sizeof(rdUfs))) &&\n'
+    "\t\t    redwood_ufs_find_root(rdUfs, &ufsdev)) {\n"
+    "\t\t\tstrlcpy(rootName, rdUfs, rootNameSize);\n"
+    "\t\t\t*root = ufsdev;\n"
+    "\t\t\t*oflags = 0;\n"
+    '\t\t\tIOLog("BSD root: %s via redwood_ufs\\n", rootName);\n'
+    "\t\t\treturn kIOReturnSuccess;\n"
+    "\t\t}\n"
+    "\t}\n"
+    "\t// stall here for anyone matching on the IOBSD resource to finish (filesystems)\n"
+    "\tmatching = IOService::serviceMatching(gIOResourcesKey);\n"
+)
+
+
+def transform_ufs(source: str) -> str:
+    if UFS_FN_MARKER in source and "if (ufs_ready)" in source:
+        return source
+    if source.count(UFS_FN_ANCHOR) != 1:
+        raise SystemExit("redwood_ufs bring-up marker not found once")
+    if source.count(UFS_INIT_OLD) != 1:
+        raise SystemExit("redwood_ufs_init shared-page probe not found once")
+    source = source.replace(UFS_FN_ANCHOR, UFS_FN_ANCHOR + UFS_FN, 1)
+    return source.replace(UFS_INIT_OLD, UFS_INIT_NEW, 1)
+
+
+def transform_header(source: str) -> str:
+    if UFS_FN_MARKER in source:
+        return source
+    if source.count(HDR_OLD) != 1:
+        raise SystemExit("redwood_ufs_init prototype not found once")
+    return source.replace(HDR_OLD, HDR_NEW, 1)
+
+
+def transform_bsd_init(source: str) -> str:
+    if BSD_MARKER in source:
+        return source
+    if source.count(BSD_OLD) != 1:
+        raise SystemExit("setconf call not found once")
+    return source.replace(BSD_OLD, BSD_NEW, 1)
+
+
+def transform_iokit(source: str) -> str:
+    if UFS_FN_MARKER in source and "via redwood_ufs" in source:
+        return source
+    if source.count(IOKIT_DECL_OLD) != 1:
+        raise SystemExit("mdevgetrange prototype not found once")
+    if source.count(IOKIT_STALL_OLD) != 1:
+        raise SystemExit("IOBSD stall not found once")
+    source = source.replace(IOKIT_DECL_OLD, IOKIT_DECL_NEW, 1)
+    return source.replace(IOKIT_STALL_OLD, IOKIT_STALL_NEW, 1)
+
+
+def transform(path: pathlib.Path, source: str) -> str:
+    name = path.name
+    if name == "redwood_ufs.c":
+        return transform_ufs(source)
+    if name == "redwood_input.h":
+        return transform_header(source)
+    if name == "bsd_init.c":
+        return transform_bsd_init(source)
+    if name == "IOKitBSDInit.cpp":
+        return transform_iokit(source)
+    raise SystemExit(f"unknown file {name}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("path", type=pathlib.Path)
+    parser.add_argument("-o", "--output", type=pathlib.Path)
+    parser.add_argument("--in-place", action="store_true")
+    args = parser.parse_args()
+    out = transform(args.path, args.path.read_text())
+    dest = args.path if args.in_place else args.output
+    if dest is None:
+        sys.stdout.write(out)
+        return 0
+    dest.write_text(out)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
