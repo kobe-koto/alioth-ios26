@@ -12,6 +12,15 @@ not map the CMD DB or issue RPMh writes by itself.
 explicit address/size cell counts and rejects truncated, empty, or overflowing
 regions; board glue must still locate and validate the relevant DT nodes.
 
+Call `alioth_se4_clock_enable()` before `alioth_geni_spi_init()`, and pass its
+`source_hz` and `clock_select` through. That clock code votes wrap0 M_AHB,
+S_AHB, core, core 2x, and SE4, then either selects a decoded DFS perf level or
+parks the non-DFS root on the 19.2 MHz CXO entry. It does not rewrite a
+DFS-enabled RCG. `alioth_tlmm_apply()` may then program the six touch pins, but
+only to a DT state returned by `alioth_tlmm_touch_config()`. GPIO 8/9/10 stay
+unnamed: their electrical settings match, so TLMM cannot show which is MISO,
+MOSI, or clock.
+
 The intended connection is:
 
 ```c
@@ -19,11 +28,12 @@ alioth_touch_open(&touch, alioth_geni_spi_exchange, &geni,
     alioth_touch_redwood_post, 0);
 ```
 
-This is not yet a complete XNU driver. The board layer still has to map SE4,
-vote and verify its GCC clocks, configure GPIO 8–11/33/39, vote the two RPMh
-supplies, reset and identify the controller, start a polling thread, and stop
-it safely on return to the loader. The XNU `bsd/conf/files` and boot-init
-integration are also not present. Do not enable this code at boot yet.
+This is not yet a complete XNU driver. The board layer still has to map the GCC
+and TLMM windows from the live DT, call the clock and pin helpers above, vote
+the two RPMh supplies, reset and identify the controller, start a polling
+thread, and stop it safely on return to the loader. The XNU `bsd/conf/files`
+and boot-init integration are also not present. Do not enable this code at boot
+yet.
 
 The integration must map the SE4 register window from the live device tree
 (`0x990000`, size `0x4000`), set the SE4 source clock, and pass that source rate
@@ -51,6 +61,11 @@ are named `ldoc1` and `ldoc10`. Read these locations and names from the runtime
 device tree, validate all lengths and CMD DB bounds, then check the resolved
 addresses are VRM resources before sending RPMh writes.
 
+Host-side clock and pin coverage (does not access device memory) is in
+`tests/alioth_se4_clock_test.c` and `tests/alioth_tlmm_test.c`. Build them with
+`gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_se4_clock_test.c kernel/bsd/dev/alioth/alioth_se4_clock.c -o /tmp/alioth_se4_clock_test && /tmp/alioth_se4_clock_test`
+and
+`gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_tlmm_test.c kernel/bsd/dev/alioth/alioth_tlmm.c -o /tmp/alioth_tlmm_test && /tmp/alioth_tlmm_test`.
 Host-side parser coverage (does not access device memory) is in
 `tests/alioth_cmd_db_test.c`; build it with
 `gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_cmd_db_test.c kernel/bsd/dev/alioth/alioth_cmd_db.c -o /tmp/alioth_cmd_db_test && /tmp/alioth_cmd_db_test`.

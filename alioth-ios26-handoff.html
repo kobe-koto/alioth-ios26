@@ -338,7 +338,8 @@ partition table unchanged.</pre>
     <p><strong>仍未过 Phase 1。</strong> 当前 checkpoint 只记录已验证的 groundwork；没有完整 XNU 镜像、设备启动、SpringBoard、触摸拖动或两轮 <code>fastboot boot</code> 验收证据。</p>
   </div>
   <ul>
-    <li>已完成 host-side 触摸协议、GENI FIFO、CMD DB 和 FDT <code>reg</code> 解析器；严格 GCC 与 Clang ASan/UBSan 测试通过。它们尚未接入可启动的 XNU 板级驱动。</li>
+    <li>已完成 host-side 触摸协议、GENI FIFO、CMD DB、FDT <code>reg</code>、SE4 GCC 投票/根时钟和触摸 TLMM 配置；严格 GCC 与 Clang ASan/UBSan 测试通过。DFS 打开时不改写 RCG。GPIO 8/9/10 电气配置相同，不能据此区分 MISO/MOSI/CLK。它们尚未接入可启动的 XNU 板级驱动。</li>
+    <li>同一台 Phase 0 手机上做了只读核对：GPIO 33 是 <code>fts_reset_gpio</code> 输出，GPIO 39 是 <code>fts_irq_gpio</code>，IRQ 395 为 edge、<code>msmgpio</code> hwirq 39。该内核没有 debugfs，也没有 <code>/dev/mem</code>，mux/drive/bias 仍未读到。SPI 控制器当时处于 runtime suspend。没有写寄存器，没有发 SPI 事务。</li>
     <li>23G90 的 SystemOS 与 OS root AEA 均已按 ZIP CRC 校验并解密为 APFS；OS root 读取到 <code>26.6.2</code> / <code>23G90</code>。尚未生成 loader 可读的合成卷或做启动验证。</li>
     <li>精确 XNU 12377 构建已到生成头 bootstrap，随后被 Linux IIG shim 缺少 <code>IOExtensiblePaniclog</code> 生成头阻断；不伪造头文件或空实现掩盖该问题。</li>
     <li>Phase 1 期间没有执行 <code>fastboot</code>、刷写、切槽、分区修改或设备启动；GPT 基线仍是启动实验前的唯一比较基准。</li>

@@ -8,9 +8,9 @@ Phase 0 remains the only passed gate; its device-specific evidence is in
 
 This checkpoint records the current handoff state. It is not a Phase 1 pass:
 
-- Host-side touch, GENI FIFO, CMD DB, and FDT `reg` parser tests pass under strict
-  GCC and Clang ASan/UBSan builds; the XNU integration and hardware path remain
-  incomplete.
+- Host-side touch, GENI FIFO, CMD DB, FDT `reg`, SE4 GCC vote/root-clock, and
+  touch TLMM config tests pass under strict GCC and Clang ASan/UBSan builds; the
+  XNU integration and hardware path remain incomplete.
 - The selected 23G90 OS and SystemOS AEA members were fetched with ZIP CRC
   validation and decrypted successfully. Both outputs are APFS containers, but a
   loader-compatible assembled volume has not been produced or boot-tested.
@@ -18,6 +18,10 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   at the host IIG shim's missing `IOExtensiblePaniclog` output. No fabricated
   header, stub implementation, kernel image, or boot artifact is being treated as
   a workaround.
+- On the Phase 0 phone, GPIO 33 is the live `fts_reset_gpio` output and GPIO 39
+  is the live edge-triggered `fts_ts` IRQ. Mux, drive, and bias were not read:
+  this kernel has neither debugfs nor a `/dev/mem` driver. No register write or
+  SPI transaction was issued.
 - No `fastboot` command, partition write, slot change, or device boot was run for
   Phase 1. The GPT baseline remains the pre-experiment reference.
 
@@ -166,16 +170,115 @@ Reading `SystemVersion.plist` from the decrypted image confirms version
 `26.6.2` and build `23G90`. This validates the payload identity only; it does
 not prove that the loader can read, mount, or boot the volume.
 
+## SE4 clock and TLMM groundwork
+
+Host-only. No GCC or TLMM register was written on the phone. `adb devices`
+showed no attached device, so the live pin-state comparison was not run.
+
+`alioth_se4_clock.c` votes the wrap0 clocks named by the live DT and by
+`gcc-kona.c` at KosminorKernel-Alioth commit
+`dc53fdef4ffe293f7643329941d88925add1e257`:
+
+- APSS vote `0x52008`: M_AHB bit 6, S_AHB bit 7, core bit 8, core 2x bit 9, SE4
+  bit 14. Other bits are preserved. A failed enable restores the previous vote.
+- Halt registers are M_AHB `0x17004`, S_AHB `0x17008` (halt check skipped when
+  its hwcg bit 1 is set), core `0x23000`, core 2x `0x23008`, and SE4 `0x174cc`.
+- The SE4 root command register is `0x174d0`. If DFS is enabled at offset
+  `0x14` bit 0, the RCG is not rewritten. A perf level is accepted only when its
+  hid field is non-zero and its parent is TCXO (src 0, 19.2 MHz), GPLL0 main
+  (src 1, 600 MHz), or GPLL0 even (src 6, 300 MHz). Those parent rates are the
+  rates implied by `ftbl_gcc_qupv3_wrap0_s2_clk_src` in that file, not a PLL
+  measurement. Any other parent fails closed. `clock_select` is that DFS index
+  and is what `alioth_geni_spi_init()` writes to `GENI_CLK_SEL`.
+- If DFS is off, the root is programmed to the CXO entry (pre_div 1, src 0,
+  HW_CLK_CTRL set) and the update bit is polled. `source_hz` is 19200000 and
+  `clock_select` is 0.
+- Release clears only SE4 bit 14, then waits 10 µs. Shared wrapper votes stay
+  set.
+
+`alioth_tlmm.c` programs only the six touch pins, and only electrical values
+present in the live DT states. Offsets are relative to the TLMM window at
+`0xf000000`:
+
+- Active GPIO 8/9/10: `qup4`, 6 mA, pull-down, ctl offsets `0x908000`,
+  `0x909000`, `0x90a000`. The DT lists both `bias-disable` and
+  `bias-pull-down`; Linux `pinconf-generic` applies pull-down last. GPIO 11:
+  `qup4`, 16 mA, pull-up, `0x90b000`. GPIO 33 and 39: gpio function, 8 mA,
+  pull-up, `0x521000` and `0x527000`.
+- Sleep, and the reset/IRQ release state, are encoded from the same DT nodes.
+  Apply rejects any other drive, bias, or mux.
+- GPIO 8/9/10 have identical configuration. A TLMM readback cannot identify
+  MISO, MOSI, or clock. The legacy K40 overlay's assignment remains unverified.
+
+## Live pin and IRQ check
+
+Read-only check on the Phase 0 phone (`ro.product.device=alioth`,
+`M2012K11AC`, slot `_a`) while the screen was awake. No TLMM/GCC/SE register
+was written, no GPIO was exported, and no SPI transaction was issued. SELinux
+was enforcing at the start. It was set permissive only long enough to try a
+read-only `devmem`, then restored to enforcing; the temporary device node was
+removed. That read failed with `ENXIO`: this kernel has no `/dev/mem` driver.
+`debugfs` is also not registered, so the TLMM ctl/io words (mux, drive, bias)
+are still unread.
+
+`gpioinfo gpiochip0` (`f000000.pinctrl`, 180 lines) reported:
+
+- GPIO 8, 9, 10, and 11: unused by gpiolib, input, active-high. That is
+  consistent with pinctrl ownership and does not show whether the mux is
+  `qup4` or gpio. It does not identify MISO, MOSI, or clock.
+- GPIO 33: consumer `fts_reset_gpio`, output, active-high, in use.
+- GPIO 39: consumer `fts_irq_gpio`, input, active-high, in use.
+
+`/sys/kernel/irq/395` names the action `fts_ts`, chip `msmgpio`, hwirq 39,
+type `edge`. `/proc/interrupts` showed 8980 deliveries on CPU 0 and no
+unhandled count. Wakeup is disabled. Edge polarity is not exposed here. The
+Kosminor focaltech source overwrites the DT flags with falling-edge plus
+oneshot; that remains source corroboration, not a live polarity read.
+
+The SPI controller at `990000.spi` was runtime-suspended during the check, and
+`dmesg` was full of `spi_geni_suspend` / `fts_pm_suspend` pairs even though
+the display was awake. A later ctl read has to record that runtime state: the
+sleep pinctrl, not the active one, may be what is programmed while the bus is
+suspended. SE registers were not read, because the bus clock may be gated.
+
+```sh
+gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_se4_clock_test.c \
+  kernel/bsd/dev/alioth/alioth_se4_clock.c -o /tmp/alioth_se4_clock_test && \
+  /tmp/alioth_se4_clock_test
+clang -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined \
+  -fno-omit-frame-pointer tests/alioth_se4_clock_test.c \
+  kernel/bsd/dev/alioth/alioth_se4_clock.c -o /tmp/alioth_se4_clock_test_san && \
+  /tmp/alioth_se4_clock_test_san
+gcc -std=c11 -Wall -Wextra -Werror -pedantic tests/alioth_tlmm_test.c \
+  kernel/bsd/dev/alioth/alioth_tlmm.c -o /tmp/alioth_tlmm_test && \
+  /tmp/alioth_tlmm_test
+clang -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined \
+  -fno-omit-frame-pointer tests/alioth_tlmm_test.c \
+  kernel/bsd/dev/alioth/alioth_tlmm.c -o /tmp/alioth_tlmm_test_san && \
+  /tmp/alioth_tlmm_test_san
+```
+
 ## Remaining Phase 1 work
 
-- Add Alioth-specific GCC vote/root-clock and TLMM setup, then check the legacy
-  K40 GPIO mapping against the live pin state or a safe SPI probe.
+- GPIO 33 is the live reset output and GPIO 39 is the live edge IRQ. Bus
+  signal order is still unknown: this kernel exposes neither debugfs nor
+  `/dev/mem`, so mux/drive/bias were not read. Do not assign GPIO 8/9/10 from
+  the legacy K40 overlay unless a later probe distinguishes them. Do not read
+  the SE window while its runtime status is suspended.
 - Add safe device initialization for GPIO 33 reset, GPIO 39 interrupt, and the two
   supplies. Wire the host-validated CMD DB resolver into XNU, resolve resources
   dynamically, then validate RPMh transactions; do not assume addresses from a
   different PMIC or board.
 - Add the XNU thread, `bsd/conf/files` and boot-init integration, and lifecycle
   handling for return to the loader. Then build and test touch delivery on hardware.
+- The Linux IIG stop is not an Alioth code bug. `IOExtensiblePaniclog` is generated
+  by Xcode's `iig` on macOS. k60pro already produced this kernel on a GitHub
+  macOS runner (run 43538811325, commit `c4ab361`). A `workflow_dispatch` job in
+  this repo checks out that same tree and repeats that build. Its artifact is a
+  toolchain proof, not an Alioth image, and must not be booted.
+- LZBITMAP has a third-party decoder: `eafer/libzbitmap`, used by HakiOS `unzbm`
+  to inflate the resource-fork streams `7z` leaves behind. That still does not
+  assemble a loader-readable volume.
 - Build with the exact XNU 12377 adaptation. No full-kernel build has completed. The referenced
   `xnu26/build-macos.sh` flow expects Xcode; this Linux host has Clang 23.1.7, `ld64.lld`,
   and Theos' iPhoneOS 16.5 SDK but no Xcode. A separate HakiOS Linux build flow targets
