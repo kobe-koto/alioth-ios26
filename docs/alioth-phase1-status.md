@@ -68,7 +68,10 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   60–65 returned (`kernel_bootstrap_thread` through `PE_init_iokit`).
   Checkpoint 66 after `bsd_init()` dropped USB. 67–70 returned
   (`throttle_init` through `process_name`); 71 (just before
-  `vfs_mountroot`) dropped USB. 72–77 bisect `fdt_init` through `setconf`.
+  `vfs_mountroot`) dropped USB. 72–76 returned (`fdt_init`, MACF,
+  `bsd_bufferinit`, `vfsinit`, `bsd_autoconf`). Checkpoint 77 after
+  `setconf()` / `IOFindBSDRoot` dropped USB at ~22 s (not the 30 s IOBSD
+  kext wait). Current wall: `IOFindBSDRoot` with `rootdev=ufs_ios_os`.
   DSU stayed disabled, slot `_a`, GPT unchanged. No flash. Not a Phase 1 pass.
 
 ## Kernel baseline
