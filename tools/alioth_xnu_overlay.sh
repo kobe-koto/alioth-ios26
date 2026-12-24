@@ -4,6 +4,7 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC=${1:?applied xnu-12377.121.6 tree}
+REPO=${2:-}
 test -f "$SRC/pexpert/arm/pe_init.c"
 test -f "$SRC/bsd/dev/redwood_input.c"
 mkdir -p "$SRC/bsd/dev/alioth"
@@ -15,4 +16,15 @@ python3 "$ROOT/tools/alioth_pe_identity.py" --in-place --header "$ROOT/kernel/bs
 python3 "$ROOT/tools/alioth_block_legacy.py" --in-place "$SRC/bsd/dev/redwood_input.c"
 grep -q alioth_identity_apply "$SRC/pexpert/arm/pe_init.c"
 grep -q platform_is_alioth "$SRC/bsd/dev/redwood_input.c"
+# k60pro build-macos.sh compares the applied tree to xnu26/files. Keep those copies
+# identical after the overlay or provenance refuses to compile.
+if [ -n "$REPO" ]; then
+  for base in "$REPO/xnu26/files" "$REPO/xnu/files"; do
+    for rel in bsd/dev/redwood_input.c pexpert/arm/pe_init.c; do
+      if [ -f "$base/$rel" ]; then
+        cp "$SRC/$rel" "$base/$rel"
+      fi
+    done
+  done
+fi
 echo "alioth_xnu_overlay.sh: identity and legacy guard applied in $SRC"

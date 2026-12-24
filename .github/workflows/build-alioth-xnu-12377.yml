@@ -49,7 +49,7 @@ jobs:
       - name: Overlay Alioth identity and legacy guard
         run: |
           export XNU26_SRC="$GITHUB_WORKSPACE/k60pro/xnu-src/xnu-12377.121.6"
-          bash "$GITHUB_WORKSPACE/alioth/tools/alioth_xnu_overlay.sh" "$XNU26_SRC"
+          bash "$GITHUB_WORKSPACE/alioth/tools/alioth_xnu_overlay.sh" "$XNU26_SRC" "$GITHUB_WORKSPACE/k60pro"
 
       - name: Stage 1 dependencies
         working-directory: k60pro
