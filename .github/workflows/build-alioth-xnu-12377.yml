@@ -1,16 +1,16 @@
 name: build-alioth-xnu-12377
 
 # Builds the pinned k60pro xnu-12377.121.6 tree with the Alioth identity
-# overlay and the legacy-driver guard. Xcode iig on macos-latest generates
-# IOExtensiblePaniclog. This is not a Phase 1 pass: no SpringBoard, no
-# touch, and the image must not be flashed. Do not boot it until a GPT
-# check and an explicit RAM-only fastboot boot.
+# overlay and the legacy-driver guard. Xcode iig on macos-15 (arm64)
+# generates IOExtensiblePaniclog. This is not a Phase 1 pass: no
+# SpringBoard, no touch, and the image must not be flashed. Do not boot
+# it until a GPT check and an explicit RAM-only fastboot boot.
 on:
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 180
 
     steps:
@@ -38,7 +38,9 @@ jobs:
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
           echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
           printf '#!/bin/sh\nsysctl -n hw.ncpu\n' > /tmp/nproc
+          sudo mkdir -p /usr/local/bin "$(brew --prefix)/bin"
           sudo install -m 755 /tmp/nproc /usr/local/bin/nproc
+          sudo install -m 755 /tmp/nproc "$(brew --prefix)/bin/nproc"
 
       - name: Apply XNU source
         working-directory: k60pro
