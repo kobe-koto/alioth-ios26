@@ -230,6 +230,10 @@ def transform_ufs(source: str) -> str:
         if source.count(UFS_REQ_OLD) != 1:
             raise SystemExit("ufs_request status check not found once")
         source = source.replace(UFS_REQ_OLD, UFS_REQ_NEW, 1)
+    if "ml_io_map_unmappable((vm_offset_t)(pa & ~(UFS_PAGE - 1))" in source and "VM_WIMG_WCOMB" in source:
+        if source.count("VM_WIMG_WCOMB") != 1:
+            raise SystemExit("ufs shared-page WCOMB not found once")
+        source = source.replace("VM_WIMG_WCOMB", "VM_WIMG_DEFAULT", 1)
     return source
 
 
