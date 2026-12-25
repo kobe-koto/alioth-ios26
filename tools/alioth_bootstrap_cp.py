@@ -126,6 +126,11 @@ KB_MORE = (
         "\tvm_pages_array_finalize();\n\tloader_checkpoint(102);\n",
     ),
     (
+        "\tvm_free_delayed_pages();\n",
+        "\t/* alioth: skip vm_free_delayed_pages; ml_static_mfree can unmap loader USB */\n"
+        "\tloader_checkpoint(106);\n",
+    ),
+    (
         "\tvm_pageout();\n",
         "\tloader_checkpoint(105);\n\tvm_pageout();\n",
     ),
