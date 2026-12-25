@@ -280,6 +280,15 @@ AUTH_NEW = (
     "\t\t\t}\n"
 )
 
+AUDIO_OLD = "\t\tredwood_audio_init();           /* /dev/redwood-audio */\n"
+AUDIO_NEW = (
+    "\t\t/* alioth: skip redwood_audio_init; annibale iris/SMMU/PCIe are not this SoC */\n"
+    "\t\t{\n"
+    "\t\t\textern void loader_checkpoint(uint64_t n);\n"
+    "\t\t\tloader_checkpoint(95);\n"
+    "\t\t}\n"
+)
+
 
 def transform_bsd_init(source: str) -> str:
     if BSD_MARKER not in source:
@@ -294,6 +303,10 @@ def transform_bsd_init(source: str) -> str:
         if source.count(AUTH_OLD) != 1:
             raise SystemExit("rootauth panic not found once")
         source = source.replace(AUTH_OLD, AUTH_NEW, 1)
+    if "skip redwood_audio_init" not in source:
+        if source.count(AUDIO_OLD) != 1:
+            raise SystemExit("redwood_audio_init call not found once")
+        source = source.replace(AUDIO_OLD, AUDIO_NEW, 1)
     return source
 
 

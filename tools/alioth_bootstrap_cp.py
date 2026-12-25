@@ -212,6 +212,19 @@ BSD_MORE = (
         '\tbsd_init_kprintf("calling bsd_utaskbootstrap\\n");\n',
         '\tbsd_init_kprintf("calling bsd_utaskbootstrap\\n");\n\tloader_checkpoint(94);\n',
     ),
+    (
+        '\t\tredwood_virtio_blk_init();      /* /dev/rvblk0, a disk image of the host (QEMU) */\n',
+        '\t\tredwood_virtio_blk_init();      /* /dev/rvblk0, a disk image of the host (QEMU) */\n'
+        '\t\tloader_checkpoint(96);\n',
+    ),
+    (
+        '\t\tredwood_apfs_check_init();\n',
+        '\t\tredwood_apfs_check_init();\n\t\tloader_checkpoint(97);\n',
+    ),
+    (
+        '\tsiginit(kernproc);\n',
+        '\tsiginit(kernproc);\n\tloader_checkpoint(98);\n',
+    ),
 )
 
 

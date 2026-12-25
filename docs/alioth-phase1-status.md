@@ -93,10 +93,13 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   66 after `VFS_ROOT` hit `GenericARMPE::haltRestart(7)` (`kPEPanicBegin`)
   on the rootauth panic. Overlay `7a7ef75` (run `51777650835`) continues
   on `FSIOC_KERNEL_ROOTAUTH` failure; two RAM `oem run 66`s of that
-  image dropped USB with no log. Checkpoints 87–94 now bisect
-  `VFS_ROOT` through `bsd_utaskbootstrap`. RAM payload is
-  `ufs=2 bootcpu=7`. DSU stayed disabled, slot `_a`, GPT unchanged.
-  No flash. Not a Phase 1 pass.
+  image dropped USB with no log. Checkpoints 87–93 returned
+  (`VFS_ROOT`, `set_rootvnode`, rootauth, `imageboot_needed`,
+  `devfs`, `redwood_input_init`). 94 (before `bsd_utaskbootstrap`)
+  dropped USB even with `-nobsdmgroot`. Overlay now skips
+  `redwood_audio_init` (annibale iris/SMMU/PCIe) and adds 95–98.
+  RAM payload is `ufs=2 bootcpu=7`. DSU stayed disabled, slot `_a`,
+  GPT unchanged. No flash. Not a Phase 1 pass.
 
 ## Kernel baseline
 

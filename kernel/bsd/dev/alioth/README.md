@@ -119,6 +119,7 @@ return true on chip-id 0x8150 or `/arm-io alioth=1`, inserts
 `kernel_bootstrap` / `kernel_bootstrap_thread` / `bsd_init`, then 87–94
 after `VFS_ROOT` / `set_rootvnode` / rootauth / `imageboot_needed` /
 `devfs_kernel_mount` / `redwood_input_init` / `bsd_utaskbootstrap`.
+It skips `redwood_audio_init` (annibale iris/SMMU/PCIe are not Kona).
 It shortens the IOBSD wait for a
 `ufs_` rootdev, calls `redwood_ufs_init` before `setconf`, and makes
 `IOFindBSDRoot` return the redwood UFS bdev for `ufs_*` / `disk1s1`
