@@ -263,6 +263,18 @@ def transform_header(source: str) -> str:
 
 SECURE_OLD = "\tIOSecureBSDRoot(rootdevice);\n"
 SECURE_NEW = "\t/* alioth: skip IOSecureBSDRoot; no SecureRootName on this PE */\n"
+AUTH_OLD = (
+    "\t\t\tint autherr = VNOP_IOCTL(rootvnode, FSIOC_KERNEL_ROOTAUTH, NULL, 0, vfs_context_kernel());\n"
+    "\t\t\tif (autherr) {\n"
+    '\t\t\t\tpanic("rootvp not authenticated after mounting");\n'
+    "\t\t\t}\n"
+)
+AUTH_NEW = (
+    "\t\t\tint autherr = VNOP_IOCTL(rootvnode, FSIOC_KERNEL_ROOTAUTH, NULL, 0, vfs_context_kernel());\n"
+    "\t\t\tif (autherr) {\n"
+    '\t\t\t\tprintf("alioth: rootauth %d, continuing\\n", autherr);\n'
+    "\t\t\t}\n"
+)
 
 
 def transform_bsd_init(source: str) -> str:
@@ -274,6 +286,10 @@ def transform_bsd_init(source: str) -> str:
         if source.count(SECURE_OLD) != 1:
             raise SystemExit("IOSecureBSDRoot call not found once")
         source = source.replace(SECURE_OLD, SECURE_NEW, 1)
+    if "alioth: rootauth" not in source:
+        if source.count(AUTH_OLD) != 1:
+            raise SystemExit("rootauth panic not found once")
+        source = source.replace(AUTH_OLD, AUTH_NEW, 1)
     return source
 
 
