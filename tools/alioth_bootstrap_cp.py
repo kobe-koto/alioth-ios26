@@ -110,7 +110,7 @@ KB_MORE = (
     ),
     (
         "\tvm_page_init_local_q(machine_info.max_cpus);\n",
-        "\tvm_page_init_local_q(machine_info.max_cpus);\n\tloader_checkpoint(101);\n",
+        "\tvm_page_init_local_q(1); /* alioth: cpus=1; skip per-CPU page queues */\n\tloader_checkpoint(101);\n",
     ),
     (
         "\tvm_pageout();\n",

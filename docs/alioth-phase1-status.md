@@ -100,10 +100,12 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   `redwood_audio_init` (annibale iris/SMMU/PCIe). 95–98 and 66 then
   returned; the 94 log shows `LuckG23G90.V57OS`, `alioth: rootauth 25,
   continuing`, and the Adreno/cpufreq guards. Unconstrained `oem run 0`
-  after that still dropped USB. Checkpoints 99–102 now bisect
-  `kdebug_free_early_buf` through `vm_pageout`. RAM payload is
-  `ufs=2 bootcpu=7`. DSU stayed disabled, slot `_a`, GPT unchanged.
-  No flash. Not a Phase 1 pass.
+  after that still dropped USB. 99 and 100 returned;
+  101 (`vm_page_init_local_q(machine_info.max_cpus)`) dropped USB.
+  Overlay now calls `vm_page_init_local_q(1)` so the uni-processor
+  path skips per-CPU queues. RAM payload is `ufs=2 bootcpu=7`.
+  DSU stayed disabled, slot `_a`, GPT unchanged. No flash. Not a
+  Phase 1 pass.
 
 ## Kernel baseline
 
