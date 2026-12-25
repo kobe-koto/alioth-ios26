@@ -1,7 +1,7 @@
 name: build-alioth-xnu-12377
 
 # Builds the pinned k60pro xnu-12377.121.6 tree with the Alioth identity
-# overlay and the legacy-driver guard. Xcode iig on macos-15 (arm64)
+# overlay and the legacy-driver guard. Xcode iig on macos-latest (arm64)
 # generates IOExtensiblePaniclog. This is not a Phase 1 pass: no
 # SpringBoard, no touch, and the image must not be flashed. Do not boot
 # it until a GPT check and an explicit RAM-only fastboot boot.
@@ -10,7 +10,7 @@ on:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 180
 
     steps:
