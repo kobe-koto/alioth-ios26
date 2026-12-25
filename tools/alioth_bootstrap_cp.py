@@ -100,6 +100,22 @@ KB_MORE = (
         "\tbsd_init();\n",
         "\tbsd_init();\n\tloader_checkpoint(66);\n",
     ),
+    (
+        "\tkdebug_free_early_buf();\n",
+        "\tkdebug_free_early_buf();\n\tloader_checkpoint(99);\n",
+    ),
+    (
+        "\tserial_keyboard_init();         /* Start serial keyboard if wanted */\n",
+        "\tserial_keyboard_init();         /* Start serial keyboard if wanted */\n\tloader_checkpoint(100);\n",
+    ),
+    (
+        "\tvm_page_init_local_q(machine_info.max_cpus);\n",
+        "\tvm_page_init_local_q(machine_info.max_cpus);\n\tloader_checkpoint(101);\n",
+    ),
+    (
+        "\tvm_pageout();\n",
+        "\tloader_checkpoint(102);\n\tvm_pageout();\n",
+    ),
 )
 
 
