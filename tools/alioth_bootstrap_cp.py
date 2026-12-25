@@ -150,7 +150,9 @@ KB_MORE = (
         "\t\t\t\tprintf(\"alioth: init thread not pullable\\n\");\n"
         "\t\t\t\tsplx(s);\n"
         "\t\t\t} else {\n"
+        "\t\t\t\tprintf(\"alioth: pulled init thread\\n\");\n"
         "\t\t\t\tthread_run(self, THREAD_CONTINUE_NULL, NULL, pulled);\n"
+        "\t\t\t\tprintf(\"alioth: thread_run returned\\n\");\n"
         "\t\t\t\tsplx(s);\n"
         "\t\t\t}\n"
         "\t\t}\n"
@@ -296,8 +298,15 @@ BSD_MORE = (
         '\tsiginit(kernproc);\n\tloader_checkpoint(98);\n',
     ),
     (
+        'void\nbsdinit_task(void)\n{\n\tproc_t p = current_proc();\n',
+        'void\nbsdinit_task(void)\n{\n\tproc_t p = current_proc();\n'
+        '\tprintf("alioth: bsdinit_task\\n");\n'
+        '\tloader_checkpoint(107);\n',
+    ),
+    (
         '\tload_init_program(p);\n',
-        '\tloader_checkpoint(107);\n\tload_init_program(p);\n\tloader_checkpoint(108);\n',
+        '\tprintf("alioth: load_init_program\\n");\n'
+        '\tload_init_program(p);\n\tloader_checkpoint(108);\n',
     ),
     (
         '\ttask_clear_return_wait(task, TCRW_CLEAR_ALL_WAIT);\n',
