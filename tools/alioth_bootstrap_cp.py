@@ -113,8 +113,20 @@ KB_MORE = (
         "\tvm_page_init_local_q(1); /* alioth: cpus=1; skip per-CPU page queues */\n\tloader_checkpoint(101);\n",
     ),
     (
+        "\tthread_bind(PROCESSOR_NULL);\n",
+        "\tthread_bind(PROCESSOR_NULL);\n\tloader_checkpoint(103);\n",
+    ),
+    (
+        "\tresume_cluster_powerdown();\n",
+        "\tresume_cluster_powerdown();\n\tloader_checkpoint(104);\n",
+    ),
+    (
+        "\tvm_pages_array_finalize();\n",
+        "\tvm_pages_array_finalize();\n\tloader_checkpoint(102);\n",
+    ),
+    (
         "\tvm_pageout();\n",
-        "\tloader_checkpoint(102);\n\tvm_pageout();\n",
+        "\tloader_checkpoint(105);\n\tvm_pageout();\n",
     ),
 )
 
