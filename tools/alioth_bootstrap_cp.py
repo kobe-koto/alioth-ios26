@@ -133,7 +133,11 @@ KB_MORE = (
     ),
     (
         "\tvm_pageout();\n",
-        "\tloader_checkpoint(105);\n\tvm_pageout();\n",
+        "\tloader_checkpoint(105);\n"
+        "\t/* alioth: park instead of vm_pageout; pageout scan drops USB */\n"
+        "\tfor (;;) {\n"
+        "\t\tdelay(1000000);\n"
+        "\t}\n",
     ),
 )
 
