@@ -73,6 +73,19 @@ KB_MORE = (
     ),
     (
         "static void\nkernel_bootstrap_thread(void)\n{\n\tprocessor_t processor = current_processor();\n",
+        "static void\n"
+        "alioth_init_continue(void *param, wait_result_t w)\n"
+        "{\n"
+        "\textern void bsdinit_task(void);\n"
+        "\t(void)param;\n"
+        "\t(void)w;\n"
+        "\tprintf(\"alioth: init continue\\n\");\n"
+        "\tbsdinit_task();\n"
+        "\tloader_checkpoint(108);\n"
+        "\tfor (;;) {\n"
+        "\t\t__asm__ volatile (\"wfi\" ::: \"memory\");\n"
+        "\t}\n"
+        "}\n"
         "static void\nkernel_bootstrap_thread(void)\n{\n\tprocessor_t processor = current_processor();\n"
         "\tloader_checkpoint(60);\n",
     ),
@@ -151,6 +164,8 @@ KB_MORE = (
         "\t\t\t\tsplx(s);\n"
         "\t\t\t} else {\n"
         "\t\t\t\tprintf(\"alioth: pulled init thread\\n\");\n"
+        "\t\t\t\tpulled->continuation = alioth_init_continue;\n"
+        "\t\t\t\tpulled->parameter = NULL;\n"
         "\t\t\t\tthread_run(self, THREAD_CONTINUE_NULL, NULL, pulled);\n"
         "\t\t\t\tprintf(\"alioth: thread_run returned\\n\");\n"
         "\t\t\t\tsplx(s);\n"
