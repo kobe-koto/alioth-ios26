@@ -261,12 +261,20 @@ def transform_header(source: str) -> str:
     return source.replace(HDR_OLD, HDR_NEW, 1)
 
 
+SECURE_OLD = "\tIOSecureBSDRoot(rootdevice);\n"
+SECURE_NEW = "\t/* alioth: skip IOSecureBSDRoot; no SecureRootName on this PE */\n"
+
+
 def transform_bsd_init(source: str) -> str:
-    if BSD_MARKER in source:
-        return source
-    if source.count(BSD_OLD) != 1:
-        raise SystemExit("setconf call not found once")
-    return source.replace(BSD_OLD, BSD_NEW, 1)
+    if BSD_MARKER not in source:
+        if source.count(BSD_OLD) != 1:
+            raise SystemExit("setconf call not found once")
+        source = source.replace(BSD_OLD, BSD_NEW, 1)
+    if "skip IOSecureBSDRoot" not in source:
+        if source.count(SECURE_OLD) != 1:
+            raise SystemExit("IOSecureBSDRoot call not found once")
+        source = source.replace(SECURE_OLD, SECURE_NEW, 1)
+    return source
 
 
 def transform_iokit(source: str) -> str:

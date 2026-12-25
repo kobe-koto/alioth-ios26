@@ -119,4 +119,6 @@ return true on chip-id 0x8150 or `/arm-io alioth=1`, inserts
 `kernel_bootstrap_thread` / `bsd_init`, shortens the IOBSD wait for a
 `ufs_` rootdev, calls `redwood_ufs_init` before `setconf`, and makes
 `IOFindBSDRoot` return the redwood UFS bdev for `ufs_*` / `disk1s1`
-instead of waiting for IOMedia. It does not compile.
+instead of waiting for IOMedia. It does not compile. RAM `oem run` of the overlay kernel needs
+`bootcpu=7` in the payload cmdline (`ufs=2 bootcpu=7`) so the loader
+stays on core 0 and can answer UFS mailbox requests.

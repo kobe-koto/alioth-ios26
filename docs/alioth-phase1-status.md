@@ -84,7 +84,12 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   returned 81 (`apfs_mount_common`) and 82 (first `ufs_strategy`); 83
   (first loader answer) dropped USB. The mailbox write may not be visible
   to core 0. Overlay now cleans the ask/answer lines and adds checkpoint
-  85 on the first IOSleep in that wait. Not a Phase 1 pass.
+  85 on the first IOSleep in that wait. Run `51649271791` returned 85
+  (timebase works; wait reaches IOSleep) and still dropped USB at 83.
+  Mailbox is now mapped `VM_WIMG_DEFAULT` instead of `WCOMB`. With
+  `bootcpu=7` (kernel on core 7, loader on core 0) checkpoint 83 and 78
+  returned: APFS mounted `ufs_ios_os`. 79 (`IOSecureBSDRoot`) dropped USB;
+  that call is now skipped. RAM payload is `ufs=2 bootcpu=7`. Not a Phase 1 pass.
   DSU stayed disabled, slot `_a`, GPT unchanged. No flash. Not a Phase 1 pass.
 
 ## Kernel baseline

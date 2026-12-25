@@ -49,6 +49,7 @@ grep -q "rdEarly\\[3\\] == '_'" "$SRC/iokit/bsddev/IOKitBSDInit.cpp"
 grep -q redwood_ufs_find_root "$SRC/bsd/dev/redwood_ufs.c"
 grep -q redwood_ufs_find_root "$SRC/iokit/bsddev/IOKitBSDInit.cpp"
 grep -q 'redwood_ufs_init();' "$SRC/bsd/kern/bsd_init.c"
+grep -q 'skip IOSecureBSDRoot' "$SRC/bsd/kern/bsd_init.c"
 # k60pro build-macos.sh compares the applied tree to xnu26/files. Keep those copies
 # identical after the overlay or provenance refuses to compile.
 if [ -n "$REPO" ]; then
