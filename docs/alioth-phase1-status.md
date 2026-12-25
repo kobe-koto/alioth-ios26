@@ -103,9 +103,11 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   after that still dropped USB. 99 and 100 returned;
   101 (`vm_page_init_local_q(machine_info.max_cpus)`) dropped USB.
   Overlay now calls `vm_page_init_local_q(1)` so the uni-processor
-  path skips per-CPU queues. RAM payload is `ufs=2 bootcpu=7`.
-  DSU stayed disabled, slot `_a`, GPT unchanged. No flash. Not a
-  Phase 1 pass.
+  path skips per-CPU queues. 103 (`thread_bind`) then returned;
+  104 (`resume_cluster_powerdown`) dropped USB. That call waits for
+  other cores that `cpus=1` never starts; the overlay now skips it.
+  RAM payload is `ufs=2 bootcpu=7`. DSU stayed disabled, slot `_a`,
+  GPT unchanged. No flash. Not a Phase 1 pass.
 
 ## Kernel baseline
 

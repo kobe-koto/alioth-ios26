@@ -118,7 +118,8 @@ KB_MORE = (
     ),
     (
         "\tresume_cluster_powerdown();\n",
-        "\tresume_cluster_powerdown();\n\tloader_checkpoint(104);\n",
+        "\t/* alioth: skip resume_cluster_powerdown; other cores are not up */\n"
+        "\tloader_checkpoint(104);\n",
     ),
     (
         "\tvm_pages_array_finalize();\n",
