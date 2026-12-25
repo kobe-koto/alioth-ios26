@@ -118,8 +118,13 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   so those windows never scheduled initproc. Overlay now
   `enable_preemption` + `thread_block` for 3s (checkpoint 109 if AST
   never ran), and checkpoints 107/108 around `load_init_program` in
-  `bsdinit_task`. RAM payload is `ufs=2 bootcpu=7`. DSU stayed
-  disabled, slot `_a`, GPT unchanged. No flash. Not a Phase 1 pass.
+  `bsdinit_task`. RAM of that image returned 105 with the same Adreno
+  log; continuing into `thread_block` dropped USB in ~3s with no
+  `load_init_program`. Overlay now directed-handoffs the bootstrap
+  thread to initproc (`thread_run_queue_remove_for_handoff` +
+  `thread_run`) instead of an open block. RAM payload is
+  `ufs=2 bootcpu=7`. DSU stayed disabled, slot `_a`, GPT unchanged.
+  No flash. Not a Phase 1 pass.
 
 ## Kernel baseline
 

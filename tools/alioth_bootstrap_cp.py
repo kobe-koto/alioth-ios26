@@ -134,17 +134,11 @@ KB_MORE = (
     (
         "\tvm_pageout();\n",
         "\tloader_checkpoint(105);\n"
-        "\t/* alioth: delay() spins when preemption!=0; block so initproc AST can fire */\n"
+        "\t/* alioth: open thread_block lets IOKit kill USB; directed handoff to initproc */\n"
         "\t{\n"
-        "\t\textern int get_preemption_level(void);\n"
-        "\t\textern void _enable_preemption(void);\n"
-        "\t\twhile (get_preemption_level() > 0) {\n"
-        "\t\t\t_enable_preemption();\n"
-        "\t\t}\n"
-        "\t\t(void) spllo();\n"
-        "\t\tprintf(\"alioth: blocking for initproc AST\\n\");\n"
-        "\t\tassert_wait_timeout((event_t)(uintptr_t)0xA1107, THREAD_UNINT, 3, NSEC_PER_SEC);\n"
-        "\t\t(void) thread_block(THREAD_CONTINUE_NULL);\n"
+        "\t\textern void alioth_run_initproc(void);\n"
+        "\t\tprintf(\"alioth: directed handoff to initproc\\n\");\n"
+        "\t\talioth_run_initproc();\n"
         "\t\tloader_checkpoint(109);\n"
         "\t}\n"
         "\t{\n"
@@ -188,7 +182,34 @@ def transform_kernel_bootstrap(source: str) -> str:
 
 BSD_MARKER = "loader_checkpoint(67)"
 BSD_HEAD_OLD = "void\nbsd_init(void)\n{\n"
-BSD_HEAD_NEW = "extern void loader_checkpoint(uint64_t n);\nvoid\nbsd_init(void)\n{\n"
+BSD_HEAD_NEW = (
+    "extern void loader_checkpoint(uint64_t n);\n"
+    "thread_t alioth_init_thread;\n"
+    "void\n"
+    "alioth_run_initproc(void)\n"
+    "{\n"
+    "\tthread_t self = current_thread();\n"
+    "\tthread_t pulled;\n"
+    "\tspl_t s;\n"
+    "\tif (alioth_init_thread == THREAD_NULL) {\n"
+    "\t\tprintf(\"alioth: init thread missing\\n\");\n"
+    "\t\treturn;\n"
+    "\t}\n"
+    "\tprintf(\"alioth: handoff to initproc\\n\");\n"
+    "\ts = splsched();\n"
+    "\tpulled = thread_run_queue_remove_for_handoff(alioth_init_thread);\n"
+    "\tif (pulled == THREAD_NULL) {\n"
+    "\t\tprintf(\"alioth: init thread not pullable\\n\");\n"
+    "\t\tsplx(s);\n"
+    "\t\treturn;\n"
+    "\t}\n"
+    "\tthread_run(self, THREAD_CONTINUE_NULL, NULL, pulled);\n"
+    "\tsplx(s);\n"
+    "}\n"
+    "void\n"
+    "bsd_init(void)\n"
+    "{\n"
+)
 BSD_MORE = (
     (
         "\tthrottle_init();\n",
@@ -283,6 +304,11 @@ BSD_MORE = (
     (
         '\tload_init_program(p);\n',
         '\tloader_checkpoint(107);\n\tload_init_program(p);\n\tloader_checkpoint(108);\n',
+    ),
+    (
+        '\ttask_clear_return_wait(task, TCRW_CLEAR_ALL_WAIT);\n',
+        '\ttask_clear_return_wait(task, TCRW_CLEAR_ALL_WAIT);\n'
+        '\talioth_init_thread = thread;\n',
     ),
 )
 
