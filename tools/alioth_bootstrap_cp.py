@@ -134,8 +134,10 @@ KB_MORE = (
     (
         "\tvm_pageout();\n",
         "\tloader_checkpoint(105);\n"
-        "\t/* alioth: park at splhigh; delay() yields and other threads drop USB */\n"
+        "\t/* alioth: 50ms window for initproc, then splhigh+wfi */\n"
         "\t{\n"
+        "\t\tsplx(0);\n"
+        "\t\tdelay(50000);\n"
         "\t\tspl_t s = splhigh();\n"
         "\t\t(void)s;\n"
         "\t\tfor (;;) {\n"
