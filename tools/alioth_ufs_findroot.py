@@ -274,6 +274,10 @@ AUTH_NEW = (
     "\t\t\tif (autherr) {\n"
     '\t\t\t\tprintf("alioth: rootauth %d, continuing\\n", autherr);\n'
     "\t\t\t}\n"
+    "\t\t\t{\n"
+    "\t\t\t\textern void loader_checkpoint(uint64_t n);\n"
+    "\t\t\t\tloader_checkpoint(89);\n"
+    "\t\t\t}\n"
 )
 
 

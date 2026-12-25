@@ -188,6 +188,30 @@ BSD_MORE = (
         '\t\tprintf("cannot mount root, errno = %d\\n", err);\n',
         '\t\tloader_checkpoint(84);\n\t\tprintf("cannot mount root, errno = %d\\n", err);\n',
     ),
+    (
+        '\t}\n\t(void)vnode_ref(init_rootvnode);\n',
+        '\t}\n\tloader_checkpoint(87);\n\t(void)vnode_ref(init_rootvnode);\n',
+    ),
+    (
+        '\tset_rootvnode(init_rootvnode);\n',
+        '\tset_rootvnode(init_rootvnode);\n\tloader_checkpoint(88);\n',
+    ),
+    (
+        '\timageboot_type_t imageboot_type = imageboot_needed();\n',
+        '\tloader_checkpoint(90);\n\timageboot_type_t imageboot_type = imageboot_needed();\n\tloader_checkpoint(91);\n',
+    ),
+    (
+        '\t\tbsd_init_kprintf("calling devfs_kernel_mount\\n");\n',
+        '\t\tbsd_init_kprintf("calling devfs_kernel_mount\\n");\n\t\tloader_checkpoint(92);\n',
+    ),
+    (
+        '\t\tredwood_input_init();           /* /dev/redwood-touch */\n',
+        '\t\tredwood_input_init();           /* /dev/redwood-touch */\n\t\tloader_checkpoint(93);\n',
+    ),
+    (
+        '\tbsd_init_kprintf("calling bsd_utaskbootstrap\\n");\n',
+        '\tbsd_init_kprintf("calling bsd_utaskbootstrap\\n");\n\tloader_checkpoint(94);\n',
+    ),
 )
 
 

@@ -89,8 +89,14 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   Mailbox is now mapped `VM_WIMG_DEFAULT` instead of `WCOMB`. With
   `bootcpu=7` (kernel on core 7, loader on core 0) checkpoint 83 and 78
   returned: APFS mounted `ufs_ios_os`. 79 (`IOSecureBSDRoot`) dropped USB;
-  that call is now skipped. RAM payload is `ufs=2 bootcpu=7`. Not a Phase 1 pass.
-  DSU stayed disabled, slot `_a`, GPT unchanged. No flash. Not a Phase 1 pass.
+  that call is now skipped. RAM `oem run 80` then returned; unconstrained
+  66 after `VFS_ROOT` hit `GenericARMPE::haltRestart(7)` (`kPEPanicBegin`)
+  on the rootauth panic. Overlay `7a7ef75` (run `51777650835`) continues
+  on `FSIOC_KERNEL_ROOTAUTH` failure; two RAM `oem run 66`s of that
+  image dropped USB with no log. Checkpoints 87–94 now bisect
+  `VFS_ROOT` through `bsd_utaskbootstrap`. RAM payload is
+  `ufs=2 bootcpu=7`. DSU stayed disabled, slot `_a`, GPT unchanged.
+  No flash. Not a Phase 1 pass.
 
 ## Kernel baseline
 
