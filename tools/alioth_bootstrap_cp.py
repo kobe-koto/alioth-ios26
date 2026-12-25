@@ -248,6 +248,10 @@ BSD_MORE = (
         '\tbsd_init_kprintf("calling bsd_utaskbootstrap\\n");\n\tloader_checkpoint(94);\n',
     ),
     (
+        '\tbsd_utaskbootstrap();\n',
+        '\t/* alioth: skip bsd_utaskbootstrap; initproc/launchd drops USB after unbind */\n',
+    ),
+    (
         '\t\tredwood_virtio_blk_init();      /* /dev/rvblk0, a disk image of the host (QEMU) */\n',
         '\t\tredwood_virtio_blk_init();      /* /dev/rvblk0, a disk image of the host (QEMU) */\n'
         '\t\tloader_checkpoint(96);\n',
