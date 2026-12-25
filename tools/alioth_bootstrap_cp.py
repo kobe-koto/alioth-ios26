@@ -123,7 +123,8 @@ KB_MORE = (
     ),
     (
         "\tvm_pages_array_finalize();\n",
-        "\tvm_pages_array_finalize();\n\tloader_checkpoint(102);\n",
+        "\t/* alioth: skip vm_pages_array_finalize; ARM has no delayed pages */\n"
+        "\tloader_checkpoint(102);\n",
     ),
     (
         "\tvm_free_delayed_pages();\n",
