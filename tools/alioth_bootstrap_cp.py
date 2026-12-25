@@ -134,10 +134,10 @@ KB_MORE = (
     (
         "\tvm_pageout();\n",
         "\tloader_checkpoint(105);\n"
-        "\t/* alioth: 150ms window for initproc, then splhigh+wfi */\n"
+        "\t/* alioth: 300ms window for initproc, then splhigh+wfi */\n"
         "\t{\n"
         "\t\tsplx(0);\n"
-        "\t\tdelay(150000);\n"
+        "\t\tdelay(300000);\n"
         "\t\tspl_t s = splhigh();\n"
         "\t\t(void)s;\n"
         "\t\tfor (;;) {\n"
