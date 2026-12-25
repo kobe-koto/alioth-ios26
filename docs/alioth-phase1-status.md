@@ -111,10 +111,15 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   dropped USB in `vm_pageout` and again in a `delay()` park: once the
   boot thread yields, other threads kill USB. `splhigh` plus `wfi`
   park kept USB up: unconstrained `oem run 0` stayed `running` with
-  heartbeat for 10+ s, log still ending at the Adreno guard. Overlay
-  now restores `bsd_utaskbootstrap` with that park so initproc can
-  start. RAM payload is `ufs=2 bootcpu=7`. DSU stayed disabled, slot
-  `_a`, GPT unchanged. No flash. Not a Phase 1 pass.
+  heartbeat for 10+ s, log still ending at the Adreno guard. Restoring
+  `bsd_utaskbootstrap` plus a 50/150/300ms `delay()` window still
+  produced the same 24123-byte log and no `load_init_program`; 500ms
+  dropped USB. `delay()` busy-waits when `get_preemption_level()!=0`,
+  so those windows never scheduled initproc. Overlay now
+  `enable_preemption` + `thread_block` for 3s (checkpoint 109 if AST
+  never ran), and checkpoints 107/108 around `load_init_program` in
+  `bsdinit_task`. RAM payload is `ufs=2 bootcpu=7`. DSU stayed
+  disabled, slot `_a`, GPT unchanged. No flash. Not a Phase 1 pass.
 
 ## Kernel baseline
 

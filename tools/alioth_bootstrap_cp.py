@@ -134,10 +134,20 @@ KB_MORE = (
     (
         "\tvm_pageout();\n",
         "\tloader_checkpoint(105);\n"
-        "\t/* alioth: 400ms window for initproc, then splhigh+wfi */\n"
+        "\t/* alioth: delay() spins when preemption!=0; block so initproc AST can fire */\n"
         "\t{\n"
-        "\t\tsplx(0);\n"
-        "\t\tdelay(400000);\n"
+        "\t\textern int get_preemption_level(void);\n"
+        "\t\textern void _enable_preemption(void);\n"
+        "\t\twhile (get_preemption_level() > 0) {\n"
+        "\t\t\t_enable_preemption();\n"
+        "\t\t}\n"
+        "\t\t(void) spllo();\n"
+        "\t\tprintf(\"alioth: blocking for initproc AST\\n\");\n"
+        "\t\tassert_wait_timeout((event_t)(uintptr_t)0xA1107, THREAD_UNINT, 3, NSEC_PER_SEC);\n"
+        "\t\t(void) thread_block(THREAD_CONTINUE_NULL);\n"
+        "\t\tloader_checkpoint(109);\n"
+        "\t}\n"
+        "\t{\n"
         "\t\tspl_t s = splhigh();\n"
         "\t\t(void)s;\n"
         "\t\tfor (;;) {\n"
@@ -269,6 +279,10 @@ BSD_MORE = (
     (
         '\tsiginit(kernproc);\n',
         '\tsiginit(kernproc);\n\tloader_checkpoint(98);\n',
+    ),
+    (
+        '\tload_init_program(p);\n',
+        '\tloader_checkpoint(107);\n\tload_init_program(p);\n\tloader_checkpoint(108);\n',
     ),
 )
 
