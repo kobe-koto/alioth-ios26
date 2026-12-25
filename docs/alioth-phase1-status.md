@@ -106,8 +106,12 @@ This checkpoint records the current handoff state. It is not a Phase 1 pass:
   path skips per-CPU queues. 103 (`thread_bind`) then returned;
   104 (`resume_cluster_powerdown`) dropped USB. That call waits for
   other cores that `cpus=1` never starts; the overlay now skips it.
-  RAM payload is `ufs=2 bootcpu=7`. DSU stayed disabled, slot `_a`,
-  GPT unchanged. No flash. Not a Phase 1 pass.
+  102 returned after skipping `vm_pages_array_finalize`. 105 returned
+  with `bsd_utaskbootstrap` skipped. Unconstrained `oem run 0` still
+  dropped USB in `vm_pageout` and again in a `delay()` park: once the
+  boot thread yields, other threads kill USB. Next park is `splhigh`
+  plus `wfi`. RAM payload is `ufs=2 bootcpu=7`. DSU stayed disabled,
+  slot `_a`, GPT unchanged. No flash. Not a Phase 1 pass.
 
 ## Kernel baseline
 
