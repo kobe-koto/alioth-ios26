@@ -455,3 +455,28 @@ clang -std=c11 -Wall -Wextra -Werror -pedantic -fsanitize=address,undefined \
   HakiOS iOS 16.5 rootfs remains an invalid substitute.
 - Before any `fastboot boot`, re-check the GPT baseline and obtain explicit authorization
   for that boot attempt. No fastboot command was run in this Phase 1 work.
+
+## Checkpoint: 2026-12-26 (star-ios26-port base)
+
+Kernel base moved to g11930/star-ios26-port + lmi's sleh.c PAC hunk
+(`tools/alioth_star_prepare.sh`, workflow `build-alioth-star.yml`). Boot follows the
+K90 iOS 26 recipe: md0 = K90 Boot volume + Apple AppOS, md1 = K90 v0.3.4 root with
+581 files rebuilt from the user's own 23G90 os.dmg (`tools/alioth_md1_assemble.py`,
+all SHA-256 matched) and Alioth's init (`build-alioth-init.yml`,
+`tools/alioth_init_patch.py`: OS cryptex from DSU, App from md0, ramfs /private/var).
+These images hold Apple files and stay local.
+
+Boot args that matter: `rootdev=md0 root_apfs=ufs_system_gsi launchd_unsecure_cache=1
+ufs=2 bootcpu=7 cpus=4 fb_dcs=0 fb_dim=0 fb_flip=0 rwa_software=1 pac_patch=2
+pac_patch_delay=60 pac_patch_budget=256`. The kernel drops the loader's `rd=md0`
+(`tools/alioth_pe_rdmd0.py`) so launchd runs its boot tasks (fips, usermanagerd).
+`fb_dcs/dim/flip` unset killed USB in the framebuffer start. `pac_patch=15
+budget=0` corrupted shared-cache text: SpringBoard SIGSEGV loop at one pc.
+
+Result (RAM boot, 6 min, USB alive, no panic): init 18/18 checks, switch_root to
+LuckG23G90.V57OS, both cryptexes, Apple launchd, SpringBoard and backboardd running
+and checked in, PAC rewrite gate OPEN with 256 instructions patched. Screen black:
+backboardd's Metal cannot allocate its BGRA framebuffer ("Mesa would not allocate
+... the GPU driver would not allocate", "client-memory copy allocation failed"):
+K90's libannibalemetal expects a real Adreno 830 and the star kernel's GPU stub
+refuses. Not a Phase 1 pass. GPT unchanged; no flash.
