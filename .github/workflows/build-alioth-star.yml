@@ -1,0 +1,111 @@
+name: build-alioth-star
+
+# Alioth Phase 1 kernel on g11930/star-ios26-port (xnu-12377.121.6), the tree lmi
+# (luuu20309/k30pro-ios26-port) builds against, with lmi's board-independent fixes and the
+# Alioth V57 identity. Xcode's iig makes IOExtensiblePaniclog (no stub). The k60pro
+# dependency scripts supply libfirehose_kernel and libpthread_kext.
+# Not a Phase 1 pass. Never flash this image; RAM fastboot boot only, after a GPT check.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 180
+
+    env:
+      K60: ${{ github.workspace }}/k60pro
+      STAR: ${{ github.workspace }}/star
+      XNU26_SRC: ${{ github.workspace }}/star
+      XNU26_DEPS: ${{ github.workspace }}/k60pro/xnu-deps/26
+
+    steps:
+      - name: Checkout alioth overlay
+        uses: actions/checkout@v4
+        with:
+          path: alioth
+
+      - name: Checkout star-ios26-port
+        uses: actions/checkout@v4
+        with:
+          repository: g11930/star-ios26-port
+          ref: 00d0a2263f591525f30a85369faf00b423bb5a84
+          path: star
+
+      - name: Checkout upstream xnu-12377.121.6
+        uses: actions/checkout@v4
+        with:
+          repository: apple-oss-distributions/xnu
+          ref: xnu-12377.121.6
+          path: upstream
+
+      - name: Checkout lmi port
+        uses: actions/checkout@v4
+        with:
+          repository: luuu20309/k30pro-ios26-port
+          ref: 9020f21808e24717cfff3506981632241d4b81c6
+          path: lmi
+
+      - name: Checkout k60pro dependency scripts
+        uses: actions/checkout@v4
+        with:
+          repository: 1527183723/k60pro-ios26-adaptation
+          ref: c4ab3613050480c916f6fc2dbc209e3cfbccf934
+          path: k60pro
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --sdk iphoneos -find iig
+
+      - name: Install host tools
+        run: |
+          brew install make unifdef
+          echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix unifdef)/bin" >> "$GITHUB_PATH"
+          printf '#!/bin/sh\nsysctl -n hw.ncpu\n' > /tmp/nproc
+          sudo mkdir -p /usr/local/bin "$(brew --prefix)/bin"
+          sudo install -m 755 /tmp/nproc /usr/local/bin/nproc
+          sudo install -m 755 /tmp/nproc "$(brew --prefix)/bin/nproc"
+
+      - name: Prepare star tree for Alioth
+        run: bash alioth/tools/alioth_star_prepare.sh "$STAR" "$GITHUB_WORKSPACE/upstream" "$GITHUB_WORKSPACE/lmi"
+
+      - name: Stage 1 dependencies
+        run: bash "$K60/xnu26/deps-macos.sh" --stage1
+
+      - name: Export kernel headers
+        working-directory: star
+        run: bash "$GITHUB_WORKSPACE/alioth/tools/alioth_star_make.sh" exporthdrs installhdrs
+
+      - name: Prepare pthread header
+        run: |
+          mkdir -p "$K60/xnu-deps/build/pthread/inc"
+          cp "$(xcrun --sdk iphoneos --show-sdk-path)/usr/include/TargetConditionals.h" "$K60/xnu-deps/build/pthread/inc/"
+
+      - name: Stage 2 dependencies
+        run: bash "$K60/xnu26/deps-macos.sh" --stage2
+
+      - name: Build XNU
+        working-directory: star
+        run: bash "$GITHUB_WORKSPACE/alioth/tools/alioth_star_make.sh"
+
+      - name: Check identity strings
+        run: |
+          K="$STAR/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837"
+          test -f "$K"
+          strings "$K" | grep -F V57AP
+          strings "$K" | grep -F iPhone18,3
+          strings "$K" | grep -F t8150
+          nm "$K" | grep -F IOExtensiblePaniclog | head -3
+          nm "$K" | grep -F _pac_register_annibale_images
+          ! strings "$K" | grep -F iPhone10,3
+
+      - name: Upload kernel
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xnu-star-alioth
+          if-no-files-found: warn
+          path: star/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837

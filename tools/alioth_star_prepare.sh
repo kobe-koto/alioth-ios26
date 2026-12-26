@@ -1,0 +1,63 @@
+#!/bin/bash
+# Prepare g11930/star-ios26-port (xnu-12377.121.6) for an Alioth build with Xcode.
+#
+#   alioth_star_prepare.sh STAR_TREE UPSTREAM_XNU LMI_PORT
+#
+# STAR_TREE     g11930/star-ios26-port checkout (modified in place)
+# UPSTREAM_XNU  apple-oss-distributions/xnu at xnu-12377.121.6
+# LMI_PORT      luuu20309/k30pro-ios26-port (only its board-independent kernel fixes are used)
+#
+# What it does:
+#  - puts back Apple's kalloc.c and IOExtensiblePaniclog.h: star rewrote them for an iig-less
+#    Linux toolchain. This build uses Xcode's real iig; no paniclog stub is kept.
+#  - applies lmi's sleh.c (PAC JIT), apfs_vnops.c and vfs_syscalls.c hunks. The annibale_input,
+#    star_platform_stubs and kern_exec hunks call K30 Pro drivers and are left out.
+#  - the locked V57 identity in pe_init.c
+#  - star's UFS client accepts this loader's "RDWBLOCK" page (same v3 layout as "ANNBLOCK")
+# It does not compile, flash or boot anything.
+set -euo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+SRC=${1:?star tree}
+UP=${2:?upstream xnu-12377.121.6}
+LMI=${3:?k30pro-ios26-port}
+
+test -f "$SRC/bsd/dev/star/annibale_ufs.c"
+test -f "$UP/osfmk/kern/kalloc.c"
+test -f "$LMI/patches/kernel/k30pro-ios26-core-fixes.patch"
+
+cp "$UP/osfmk/kern/kalloc.c" "$SRC/osfmk/kern/kalloc.c"
+cp "$UP/iokit/IOKit/IOExtensiblePaniclog.h" "$SRC/iokit/IOKit/IOExtensiblePaniclog.h"
+
+(cd "$SRC" && git apply \
+	--include='osfmk/arm64/sleh.c' \
+	--include='bsd/miscfs/apfs/apfs_vnops.c' \
+	--include='bsd/vfs/vfs_syscalls.c' \
+	"$LMI/patches/kernel/k30pro-ios26-core-fixes.patch")
+grep -q pac_register_annibale_images "$SRC/osfmk/arm64/sleh.c"
+
+mkdir -p "$SRC/bsd/dev/alioth"
+cp "$ROOT/kernel/bsd/dev/alioth/alioth_identity.h" "$SRC/bsd/dev/alioth/"
+cp "$ROOT/kernel/bsd/dev/alioth/alioth_identity.h" "$SRC/pexpert/arm/"
+python3 "$ROOT/tools/alioth_pe_identity.py" --in-place \
+	--header "$ROOT/kernel/bsd/dev/alioth/alioth_identity.h" "$SRC/pexpert/arm/pe_init.c"
+grep -q alioth_identity_apply "$SRC/pexpert/arm/pe_init.c"
+
+python3 - "$SRC/bsd/dev/star/annibale_ufs.c" <<'PY'
+import sys, pathlib
+p = pathlib.Path(sys.argv[1])
+s = p.read_text()
+old = "\tif (ufs_page->magic != BLOCK_MAGIC || ufs_page->version != BLOCK_VERSION ||"
+new = ("\t/* alioth: the k60pro xnuloader names the same v3 page \"RDWBLOCK\" */\n"
+       "\tif ((ufs_page->magic != BLOCK_MAGIC && ufs_page->magic != 0x4b434f4c42574452ULL) ||\n"
+       "\t    ufs_page->version != BLOCK_VERSION ||")
+if s.count(old) != 1:
+    sys.exit("annibale_ufs.c: page check not found once")
+p.write_text(s.replace(old, new, 1))
+PY
+grep -q 0x4b434f4c42574452ULL "$SRC/bsd/dev/star/annibale_ufs.c"
+
+if grep -q 'XNU26_IIG_PLACEHOLDER\|star build\] plain structors' "$SRC/iokit/IOKit/IOExtensiblePaniclog.h"; then
+	echo "IOExtensiblePaniclog.h still carries the iig-less edit" >&2
+	exit 1
+fi
+echo "alioth_star_prepare.sh: star tree ready in $SRC"
