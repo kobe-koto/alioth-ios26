@@ -1,6 +1,8 @@
 #!/bin/bash
 # One RAM cycle: GPT check, RAM-boot loader, stage PAYLOAD, oem run CP, poll, save log, back to Android.
 # usage: alioth-cycle.sh PAYLOAD CP TAG [SECS]   (no flashing; fastboot boot only)
+# LOADER= the RAM-boot loader image (default: the one with the APSS watchdog, tools/alioth_loader_wdt.py):
+# once this script stops talking to it, the phone restarts into Android by itself within ~2 minutes
 set -u
 PAY=$1 CP=$2 TAG=$3 SECS=${4:-40}
 R=/home/koto/Projects/tmp/hakios-alioth
@@ -8,7 +10,7 @@ OUT=/tmp/alioth-cyc/$TAG; mkdir -p "$OUT"
 python3 $R/tools/alioth_gpt.py --check $R/alioth-phase0-verified/gpt-baseline.txt || { echo GPT-MISMATCH; exit 9; }
 adb reboot bootloader >/dev/null 2>&1
 for i in $(seq 1 30); do fastboot devices | grep -q . && break; sleep 1; done
-fastboot boot /tmp/alioth-dsu-probe.img >/dev/null 2>&1 || { echo boot-fail; exit 2; }
+fastboot boot "${LOADER:-/tmp/alioth-wdt-probe.img}" >/dev/null 2>&1 || { echo boot-fail; exit 2; }
 sleep 2; ok=0
 for i in $(seq 1 15); do fastboot oem identity >/dev/null 2>&1 && { ok=1; break; }; sleep 1; done
 [ $ok = 1 ] || { echo identity-fail; exit 3; }
@@ -36,7 +38,7 @@ if fastboot devices | grep -q .; then
 	timeout 5 fastboot oem log >/dev/null 2>&1 && timeout 5 fastboot get_staged "$OUT/final.bin" >/dev/null 2>&1
 	timeout 5 fastboot reboot >/dev/null 2>&1
 fi
-for i in $(seq 1 60); do adb devices | grep -q $'\tdevice$' && break; sleep 3; done
+for i in $(seq 1 100); do adb devices | grep -q $'\tdevice$' && break; sleep 3; done
 adb devices | grep -q $'\tdevice$' && echo android-back || echo NOT-BACK
 f=$OUT/final.bin; [ -s "$f" ] || f=$OUT/live.bin
 [ -s "$f" ] && python3 - "$f" <<'PY'
