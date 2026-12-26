@@ -21,6 +21,7 @@ import tempfile
 from pathlib import Path
 
 REL, IPSW, INIT, OUT = (Path(a) for a in sys.argv[1:5])
+AIR = Path(sys.argv[5]) if len(sys.argv) > 5 else None
 sys.path.insert(0, str(REL / "tools/release"))
 import localfiles  # noqa: E402
 
@@ -82,6 +83,16 @@ with tempfile.TemporaryDirectory(prefix="md1-") as tmp:
         if kind != "link" and (root / rel).exists():
             os.chmod(root / rel, mode)
     os.chmod(root / "sbin/init", 0o755)
+    # softpipe (rwa_software=1): a rebuilt libannibaleair (alioth_air_build.sh, the 5th argument)
+    # when there is one; otherwise the shipped one with PIPE_BIND_SHARED kept off, re-hashed
+    air = str(root / "lib/libannibaleair.dylib")
+    here = Path(__file__).resolve().parent
+    if AIR:
+        shutil.copyfile(AIR, air)
+        os.chmod(air, 0o644)
+    else:
+        subprocess.run([sys.executable, str(here / "alioth_air_noshared.py"), air], check=True)
+        subprocess.run([sys.executable, str(here / "alioth_macho_rehash.py"), air], check=True)
     subprocess.run([sys.executable, "-P", str(USERLAND / "tools/apfs/mkapfs.py"), "-z", "--plain", "fw",
                     "-o", str(OUT / "md1.apfs"), f"{manifest['volume']}={root}"],
                    env={**os.environ, "PYTHONPATH": str(USERLAND / "tools/apfs")}, check=True)
