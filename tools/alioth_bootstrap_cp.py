@@ -79,6 +79,7 @@ KB_MORE = (
         "\textern void bsdinit_task(void);\n"
         "\t(void)param;\n"
         "\t(void)w;\n"
+        "\tloader_checkpoint(110);\n"
         "\tprintf(\"alioth: init continue\\n\");\n"
         "\tbsdinit_task();\n"
         "\tloader_checkpoint(108);\n"
@@ -166,6 +167,7 @@ KB_MORE = (
         "\t\t\t\tprintf(\"alioth: pulled init thread\\n\");\n"
         "\t\t\t\tpulled->continuation = alioth_init_continue;\n"
         "\t\t\t\tpulled->parameter = NULL;\n"
+        "\t\t\t\tloader_checkpoint(112);\n"
         "\t\t\t\tthread_run(self, THREAD_CONTINUE_NULL, NULL, pulled);\n"
         "\t\t\t\tprintf(\"alioth: thread_run returned\\n\");\n"
         "\t\t\t\tsplx(s);\n"
@@ -317,6 +319,18 @@ BSD_MORE = (
         'void\nbsdinit_task(void)\n{\n\tproc_t p = current_proc();\n'
         '\tprintf("alioth: bsdinit_task\\n");\n'
         '\tloader_checkpoint(107);\n',
+    ),
+    (
+        '\tprocess_name("init", p);\n',
+        '\tprocess_name("init", p);\n\tloader_checkpoint(113);\n',
+    ),
+    (
+        '\tux_handler_setup();\n',
+        '\tux_handler_setup();\n\tloader_checkpoint(114);\n',
+    ),
+    (
+        '\tvm_init_before_launchd();\n',
+        '\tvm_init_before_launchd();\n\tloader_checkpoint(115);\n',
     ),
     (
         '\tload_init_program(p);\n',
