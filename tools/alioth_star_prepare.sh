@@ -55,6 +55,12 @@ p.write_text(s.replace(old, new, 1))
 PY
 grep -q 0x4b434f4c42574452ULL "$SRC/bsd/dev/star/annibale_ufs.c"
 
+# star commented out IOKit's test services for want of iig; their iig-generated dispatch is still
+# linked (TestDextRematch::Start_Impl ...). With real iig they build, as upstream and k60pro do.
+sed -i.bak 's/^# \[star build\] test-only, needs generated DriverKit test headers: //' "$SRC/iokit/conf/files"
+rm -f "$SRC/iokit/conf/files.bak"
+grep -q '^iokit/Tests/TestServices/TestDextRematchKernel.cpp' "$SRC/iokit/conf/files"
+
 # star built with a clang that let implicit declarations through; Xcode's does not.
 python3 "$ROOT/tools/alioth_star_decls.py" "$SRC"
 
