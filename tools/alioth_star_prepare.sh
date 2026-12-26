@@ -56,6 +56,19 @@ p.write_text(s.replace(old, new, 1))
 PY
 grep -q 0x4b434f4c42574452ULL "$SRC/bsd/dev/star/annibale_ufs.c"
 
+# star built with a clang that let implicit declarations through; Xcode's does not.
+python3 - "$SRC/bsd/dev/star/star_msgprobe.c" <<'PY'
+import sys, pathlib
+p = pathlib.Path(sys.argv[1])
+s = p.read_text()
+old = "extern void IOLog(const char *format, ...);\n"
+new = old + "extern kern_return_t thread_terminate(thread_t);\n"
+if "extern kern_return_t thread_terminate" not in s:
+    if s.count(old) != 1:
+        sys.exit("star_msgprobe.c: IOLog extern not found once")
+    p.write_text(s.replace(old, new, 1))
+PY
+
 if grep -q 'XNU26_IIG_PLACEHOLDER\|star build\] plain structors' "$SRC/iokit/IOKit/IOExtensiblePaniclog.h"; then
 	echo "IOExtensiblePaniclog.h still carries the iig-less edit" >&2
 	exit 1
