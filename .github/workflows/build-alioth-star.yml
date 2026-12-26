@@ -89,7 +89,7 @@ jobs:
 
       - name: Build XNU
         working-directory: star
-        run: bash "$GITHUB_WORKSPACE/alioth/tools/alioth_star_make.sh"
+        run: bash "$GITHUB_WORKSPACE/alioth/tools/alioth_star_make.sh" -k
 
       - name: Check identity strings
         run: |

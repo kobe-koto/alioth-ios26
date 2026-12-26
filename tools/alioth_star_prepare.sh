@@ -10,8 +10,9 @@
 # What it does:
 #  - puts back Apple's kalloc.c and IOExtensiblePaniclog.h: star rewrote them for an iig-less
 #    Linux toolchain. This build uses Xcode's real iig; no paniclog stub is kept.
-#  - applies lmi's sleh.c (PAC JIT), apfs_vnops.c and vfs_syscalls.c hunks. The annibale_input,
-#    star_platform_stubs and kern_exec hunks call K30 Pro drivers and are left out.
+#  - applies lmi's sleh.c (PAC JIT) and apfs_vnops.c hunks. The annibale_input,
+#    star_platform_stubs and kern_exec hunks call K30 Pro drivers, and vfs_syscalls.c is lmi's
+#    own ramfs /private/var persistence (ramfs_disk_* is not in this tree): all left out.
 #  - the locked V57 identity in pe_init.c
 #  - star's UFS client accepts this loader's "RDWBLOCK" page (same v3 layout as "ANNBLOCK")
 # It does not compile, flash or boot anything.
@@ -31,7 +32,6 @@ cp "$UP/iokit/IOKit/IOExtensiblePaniclog.h" "$SRC/iokit/IOKit/IOExtensiblePanicl
 (cd "$SRC" && git apply \
 	--include='osfmk/arm64/sleh.c' \
 	--include='bsd/miscfs/apfs/apfs_vnops.c' \
-	--include='bsd/vfs/vfs_syscalls.c' \
 	"$LMI/patches/kernel/k30pro-ios26-core-fixes.patch")
 grep -q pac_register_annibale_images "$SRC/osfmk/arm64/sleh.c"
 
