@@ -53,6 +53,13 @@ jobs:
           ref: c4ab3613050480c916f6fc2dbc209e3cfbccf934
           path: k60pro
 
+      - name: Check out the alioth iOS 16.5 port (touch driver)
+        uses: actions/checkout@v4
+        with:
+          repository: xiongnemo/hakios-alioth
+          ref: 24cdce2f80996579ead700c06973728856006bb9
+          path: alioth16
+
       - name: Show toolchain
         run: |
           xcodebuild -version
@@ -70,7 +77,7 @@ jobs:
           sudo install -m 755 /tmp/nproc "$(brew --prefix)/bin/nproc"
 
       - name: Prepare star tree for Alioth
-        run: bash alioth/tools/alioth_star_prepare.sh "$STAR" "$GITHUB_WORKSPACE/upstream" "$GITHUB_WORKSPACE/lmi"
+        run: bash alioth/tools/alioth_star_prepare.sh "$STAR" "$GITHUB_WORKSPACE/upstream" "$GITHUB_WORKSPACE/lmi" "$GITHUB_WORKSPACE/alioth16"
 
       - name: Stage 1 dependencies
         run: bash "$K60/xnu26/deps-macos.sh" --stage1

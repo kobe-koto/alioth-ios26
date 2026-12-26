@@ -1,11 +1,13 @@
 #!/bin/bash
 # Prepare g11930/star-ios26-port (xnu-12377.121.6) for an Alioth build with Xcode.
 #
-#   alioth_star_prepare.sh STAR_TREE UPSTREAM_XNU LMI_PORT
+#   alioth_star_prepare.sh STAR_TREE UPSTREAM_XNU LMI_PORT [ALIOTH_16_5]
 #
 # STAR_TREE     g11930/star-ios26-port checkout (modified in place)
 # UPSTREAM_XNU  apple-oss-distributions/xnu at xnu-12377.121.6
 # LMI_PORT      luuu20309/k30pro-ios26-port (only its board-independent kernel fixes are used)
+# ALIOTH_16_5   xiongnemo/hakios-alioth (optional): its FocalTech touch driver replaces star's
+#               (tools/alioth_star_touch.py; still needs boot-arg touchscreen=1)
 #
 # What it does:
 #  - puts back Apple's kalloc.c and IOExtensiblePaniclog.h: star rewrote them for an iig-less
@@ -21,6 +23,7 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SRC=${1:?star tree}
 UP=${2:?upstream xnu-12377.121.6}
 LMI=${3:?k30pro-ios26-port}
+ALIOTH16=${4:-}
 
 test -f "$SRC/bsd/dev/star/annibale_ufs.c"
 test -f "$UP/osfmk/kern/kalloc.c"
@@ -70,4 +73,8 @@ if grep -q 'XNU26_IIG_PLACEHOLDER\|star build\] plain structors' "$SRC/iokit/IOK
 	echo "IOExtensiblePaniclog.h still carries the iig-less edit" >&2
 	exit 1
 fi
+if [ -n "$ALIOTH16" ]; then
+	python3 "$ROOT/tools/alioth_star_touch.py" "$SRC" "$ALIOTH16"
+fi
+
 echo "alioth_star_prepare.sh: star tree ready in $SRC"
