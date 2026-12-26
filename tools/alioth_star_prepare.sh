@@ -10,9 +10,9 @@
 # What it does:
 #  - puts back Apple's kalloc.c and IOExtensiblePaniclog.h: star rewrote them for an iig-less
 #    Linux toolchain. This build uses Xcode's real iig; no paniclog stub is kept.
-#  - applies lmi's sleh.c (PAC JIT) and apfs_vnops.c hunks. The annibale_input,
-#    star_platform_stubs and kern_exec hunks call K30 Pro drivers, and vfs_syscalls.c is lmi's
-#    own ramfs /private/var persistence (ramfs_disk_* is not in this tree): all left out.
+#  - applies only lmi's sleh.c (PAC JIT) hunk. Left out: apfs_vnops.c (needs apfs_mount fields
+#    lmi's tree adds), vfs_syscalls.c (lmi's ramfs /private/var persistence, ramfs_disk_* is not
+#    in this tree), and annibale_input / star_platform_stubs / kern_exec (K30 Pro drivers).
 #  - the locked V57 identity in pe_init.c
 #  - star's UFS client accepts this loader's "RDWBLOCK" page (same v3 layout as "ANNBLOCK")
 # It does not compile, flash or boot anything.
@@ -31,7 +31,6 @@ cp "$UP/iokit/IOKit/IOExtensiblePaniclog.h" "$SRC/iokit/IOKit/IOExtensiblePanicl
 
 (cd "$SRC" && git apply \
 	--include='osfmk/arm64/sleh.c' \
-	--include='bsd/miscfs/apfs/apfs_vnops.c' \
 	"$LMI/patches/kernel/k30pro-ios26-core-fixes.patch")
 grep -q pac_register_annibale_images "$SRC/osfmk/arm64/sleh.c"
 
@@ -57,17 +56,7 @@ PY
 grep -q 0x4b434f4c42574452ULL "$SRC/bsd/dev/star/annibale_ufs.c"
 
 # star built with a clang that let implicit declarations through; Xcode's does not.
-python3 - "$SRC/bsd/dev/star/star_msgprobe.c" <<'PY'
-import sys, pathlib
-p = pathlib.Path(sys.argv[1])
-s = p.read_text()
-old = "extern void IOLog(const char *format, ...);\n"
-new = old + "extern kern_return_t thread_terminate(thread_t);\n"
-if "extern kern_return_t thread_terminate" not in s:
-    if s.count(old) != 1:
-        sys.exit("star_msgprobe.c: IOLog extern not found once")
-    p.write_text(s.replace(old, new, 1))
-PY
+python3 "$ROOT/tools/alioth_star_decls.py" "$SRC"
 
 if grep -q 'XNU26_IIG_PLACEHOLDER\|star build\] plain structors' "$SRC/iokit/IOKit/IOExtensiblePaniclog.h"; then
 	echo "IOExtensiblePaniclog.h still carries the iig-less edit" >&2
