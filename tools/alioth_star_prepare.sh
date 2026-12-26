@@ -69,6 +69,9 @@ grep -q '^iokit/Tests/TestServices/TestDextRematchKernel.cpp' "$SRC/iokit/conf/f
 # star built with a clang that let implicit declarations through; Xcode's does not.
 python3 "$ROOT/tools/alioth_star_decls.py" "$SRC"
 
+# where PAC emulation traps come from: one sampled every 2^20 (pc, instruction, process)
+python3 "$ROOT/tools/alioth_pac_sample.py" "$SRC"
+
 if grep -q 'XNU26_IIG_PLACEHOLDER\|star build\] plain structors' "$SRC/iokit/IOKit/IOExtensiblePaniclog.h"; then
 	echo "IOExtensiblePaniclog.h still carries the iig-less edit" >&2
 	exit 1
