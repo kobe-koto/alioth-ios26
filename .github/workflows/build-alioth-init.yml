@@ -1,0 +1,44 @@
+name: build-alioth-init
+
+# Alioth's process-1 programs from the K90 iOS 26 userland (anarhiangoodman/hackios-xnu-userland):
+# stage0 (md0's /sbin/launchd) and init (md1's /sbin/init), with tools/alioth_init_patch.py.
+# Static arm64, no libc, ad-hoc signed. No Apple file is in the artifact.
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: alioth
+      - uses: actions/checkout@v4
+        with:
+          repository: anarhiangoodman/hackios-xnu-userland
+          ref: d2b9ab37b490637f56324c19242b09f3fca2c081
+          path: ul
+      - name: Patch init for Alioth
+        run: python3 alioth/tools/alioth_init_patch.py ul/userland/src/boot
+      - name: Build stage0 and init
+        working-directory: ul/userland
+        run: |
+          CC="xcrun -sdk iphoneos clang -target arm64-apple-ios26.0 -Os -static -nostdlib -ffreestanding -fno-stack-protector -fno-builtin -Wall -Wextra"
+          LD="-Wl,-e,_start -Wl,-pagezero_size,0x100000000"
+          mkdir -p out
+          $CC -Ilibmini -c libmini/mini.c -o out/mini.o
+          $CC -c libmini/start.S -o out/start.o
+          for p in init stage0; do
+            $CC -Ilibmini $LD -o out/$p src/boot/$p.c out/mini.o out/start.o
+            codesign --force --sign - out/$p
+          done
+          file out/init out/stage0
+          strings out/init | grep -F 'the OS cryptex from the flash (alioth)'
+          shasum -a 256 out/init out/stage0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alioth-init
+          path: |
+            ul/userland/out/init
+            ul/userland/out/stage0
