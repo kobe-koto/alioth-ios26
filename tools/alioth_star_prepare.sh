@@ -40,6 +40,8 @@ cp "$ROOT/kernel/bsd/dev/alioth/alioth_identity.h" "$SRC/pexpert/arm/"
 python3 "$ROOT/tools/alioth_pe_identity.py" --in-place \
 	--header "$ROOT/kernel/bsd/dev/alioth/alioth_identity.h" "$SRC/pexpert/arm/pe_init.c"
 grep -q alioth_identity_apply "$SRC/pexpert/arm/pe_init.c"
+python3 "$ROOT/tools/alioth_pe_rdmd0.py" "$SRC/pexpert/arm/pe_init.c"
+grep -q "alioth: the loader's rd=md0" "$SRC/pexpert/arm/pe_init.c"
 
 python3 - "$SRC/bsd/dev/star/annibale_ufs.c" <<'PY'
 import sys, pathlib
