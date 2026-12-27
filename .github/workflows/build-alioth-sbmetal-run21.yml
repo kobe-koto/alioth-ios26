@@ -1,6 +1,6 @@
-name: build-alioth-sbmetal-run21
+name: build-alioth-sbmetal-run22
 
-# Build the run-21 SpringBoard Metal diagnostic with Apple's iOS SDK and linker.
+# Build the run-22 SpringBoard Metal queue diagnostic with Apple's iOS SDK and linker.
 # The artifact is a RAM-boot experiment input, not a flashable image.
 on:
   push:
@@ -28,14 +28,18 @@ jobs:
           ref: d2b9ab37b490637f56324c19242b09f3fca2c081
           path: ul
 
-      - name: Apply run-21 diagnostic patch
+      - name: Apply run-21 and run-22 diagnostics
         run: |
           cd ul
           git apply ../alioth/tools/alioth_sbmetal_run21.patch
+          git apply ../alioth/tools/alioth_sbmetal_run22.patch
           git diff --check
           grep -F 'requested_backend=%s bootarg_rwa_software=%d RWA_SOFTWARE=%s' userland/src/inject/sb_metal_experiment.m
           grep -F 'sysctlbyname("kern.bootargs", args, &size, NULL, 0)' userland/src/inject/sb_metal_experiment.m
           grep -F 'geometry scheduled delay_s=45' userland/src/inject/sb_metal_experiment.m
+          grep -F 'queue_probe("main_async"' userland/src/inject/sb_metal_experiment.m
+          grep -F 'queue_probe("global_async"' userland/src/inject/sb_metal_experiment.m
+          grep -F 'geometry callback entered main=%d' userland/src/inject/sb_metal_experiment.m
           python3 - <<'PY'
           from pathlib import Path
           path = Path('userland/compile_targets.py')
@@ -91,10 +95,10 @@ jobs:
           CLEANUP: ${{ steps.xcode.outputs.cleanup }}
         run: bash "$CLEANUP"
 
-      - name: Upload run-21 dylib and evidence
+      - name: Upload run-22 dylib and evidence
         uses: actions/upload-artifact@v4
         with:
-          name: alioth-sbmetal-run21
+          name: alioth-sbmetal-run22
           if-no-files-found: error
           path: |
             ul/userland/obj/libannibale-sbmetal-experiment.dylib
