@@ -1,0 +1,60 @@
+diff --git a/userland/src/inject/sb_metal_experiment.m b/userland/src/inject/sb_metal_experiment.m
+index 8f95ece..aee9e83 100644
+--- a/userland/src/inject/sb_metal_experiment.m
++++ b/userland/src/inject/sb_metal_experiment.m
+@@ -13,6 +13,7 @@
+ #include <string.h>
+ #include <mach/mach_time.h>
+ #include <sys/sysctl.h>
++#include <pthread.h>
+ static id<MTLDevice> held_device;
+ static void *baseline_handle;
+ static void say_line(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+@@ -290,14 +291,45 @@ tl_watch_main_loop(void)
+     }
+ }
+-
++
++static void queue_probe(const char *queue, int after_s)
++{
++    uint64_t tid = 0;
++    (void)pthread_threadid_np(NULL, &tid);
++    fprintf(stderr, "sbmetal22: queue=%s after_s=%d pid=%d main=%d tid=%llu mach=%llu\n",
++        queue, after_s, getpid(), pthread_main_np(), (unsigned long long)tid,
++        (unsigned long long)mach_absolute_time());
++}
++
++static void schedule_queue_probes(void)
++{
++    dispatch_queue_t main_queue = dispatch_get_main_queue();
++    dispatch_queue_t global_queue = dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0);
++    dispatch_async(global_queue, ^{ queue_probe("global_async", 0); });
++    dispatch_async(main_queue, ^{ queue_probe("main_async", 0); });
++    const int delays[] = { 5, 40, 50, 90 };
++    for (size_t i = 0; i < sizeof(delays) / sizeof(delays[0]); i++) {
++        int delay = delays[i];
++        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delay * NSEC_PER_SEC), global_queue, ^{
++            queue_probe("global_after", delay);
++        });
++        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, delay * NSEC_PER_SEC), main_queue, ^{
++            queue_probe("main_after", delay);
++        });
++    }
++}
++
+ static void load_baseline(const char *path)
+ {
+     fprintf(stderr,"sbmetal26: baseline load begin\n");
+     baseline_handle=dlopen(path,RTLD_NOW|RTLD_LOCAL);
+     fprintf(stderr,"sbmetal26: baseline load %s%s\n",baseline_handle?"success":"failed: ",baseline_handle?"":dlerror());
+     if (baseline_handle) {
++        schedule_queue_probes();
+         fprintf(stderr,"sbmetal26: geometry scheduled delay_s=45\n");
+-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,45*NSEC_PER_SEC),dispatch_get_main_queue(),^{ log_geometry(); });
++        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,45*NSEC_PER_SEC),dispatch_get_main_queue(),^{
++            fprintf(stderr, "sbmetal22: geometry callback entered main=%d\n", pthread_main_np());
++            log_geometry();
++        });
+     }
+ }
+ #include "sb_metal_registration_sequence.inc"

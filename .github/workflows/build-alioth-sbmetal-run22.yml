@@ -1,0 +1,100 @@
+name: build-alioth-sbmetal-run22
+
+# Build the run-22 queue-delivery diagnostic with Apple's iOS SDK and linker.
+# The artifact is a RAM-boot experiment input, not a flashable image.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    steps:
+      - name: Checkout Alioth overlay
+        uses: actions/checkout@v4
+        with:
+          path: alioth
+
+      - name: Checkout pinned userland source
+        uses: actions/checkout@v4
+        with:
+          repository: anarhiangoodman/hackios-xnu-userland
+          ref: d2b9ab37b490637f56324c19242b09f3fca2c081
+          path: ul
+
+      - name: Apply run-21 and run-22 diagnostics
+        run: |
+          cd ul
+          git apply ../alioth/tools/alioth_sbmetal_run21.patch
+          git apply ../alioth/tools/alioth_sbmetal_run22.patch
+          git diff --check
+          grep -F 'queue_probe("main_async"' userland/src/inject/sb_metal_experiment.m
+          grep -F 'queue_probe("global_async"' userland/src/inject/sb_metal_experiment.m
+          grep -F 'geometry callback entered main=%d' userland/src/inject/sb_metal_experiment.m
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('userland/compile_targets.py')
+          source = path.read_text()
+          old = 'BASE_FLAGS = ["-arch", "arm64e", "-miphoneos-version-min=26.0"]'
+          new = 'BASE_FLAGS = ["-arch", "arm64e", "-miphoneos-version-min=26.6"]'
+          if source.count(old) != 1:
+              raise SystemExit('expected one iOS 26.0 BASE_FLAGS line in compile_targets.py')
+          path.write_text(source.replace(old, new))
+          PY
+
+      - name: Build and verify with Xcode 27.3 guest
+        id: xcode
+        uses: owngoal-dev/xcodebuild-linux-action-arm64@73eb01e3deb20fc56510904eca9ccbc0e9b2fc35
+        with:
+          toolchain-tag: toolchain-xcode-27.3
+          toolchain-asset: xcode-27.3-trimmed.tar.zst
+          toolchain-extras-asset: ''
+          timeout: '3600'
+          command: |
+            set -euo pipefail
+            xcodebuild -version
+            test "$(xcrun --sdk iphoneos --show-sdk-version)" = '27.3'
+            xcrun --sdk iphoneos --show-sdk-path
+            cd /work/workspace/ul/userland
+            python3 compile_targets.py --target libannibale-sbmetal-experiment.dylib --force --verbose
+            DYL=obj/libannibale-sbmetal-experiment.dylib
+            test -s "$DYL"
+            file "$DYL"
+            lipo -archs "$DYL"
+            otool -hv "$DYL"
+            test "$(otool -D "$DYL" | tail -n 1)" = '/annibale/lib/libannibale-sbmetal-experiment.dylib'
+            vtool -show-build "$DYL" | tee obj/build-version.txt
+            grep -Eq 'minos[[:space:]]+26\.6' obj/build-version.txt
+            grep -Eq 'sdk[[:space:]]+27\.3' obj/build-version.txt
+            otool -L "$DYL"
+            codesign --verify --strict "$DYL"
+            codesign --display --verbose=2 "$DYL" 2>&1 | tee obj/signature.txt
+            python3 - "$DYL" <<'PY'
+            import pathlib, struct, sys
+            path = pathlib.Path(sys.argv[1])
+            magic, cputype, cpusubtype = struct.unpack_from('<III', path.read_bytes())
+            assert magic == 0xfeedfacf, hex(magic)
+            assert cputype == 0x0100000c, hex(cputype)
+            assert cpusubtype == 0x80000002, hex(cpusubtype)
+            print(f'MACHO_PAC00_PASS cputype=0x{cputype:08x} cpusubtype=0x{cpusubtype:08x}')
+            PY
+            shasum -a 256 "$DYL"
+
+      - name: Cleanup guest workspace mount
+        if: always() && steps.xcode.outputs.cleanup != ''
+        env:
+          CLEANUP: ${{ steps.xcode.outputs.cleanup }}
+        run: bash "$CLEANUP"
+
+      - name: Upload run-22 dylib and evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: alioth-sbmetal-run22
+          if-no-files-found: error
+          path: |
+            ul/userland/obj/libannibale-sbmetal-experiment.dylib
+            ul/userland/obj/signature.txt
+            ul/userland/obj/build-version.txt
