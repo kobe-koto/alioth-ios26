@@ -106,6 +106,7 @@ jobs:
           strings "$K" | grep -F iPhone18,3
           strings "$K" | grep -F t8150
           strings "$K" | grep -F star_msgprobe_lsd
+          strings "$K" | grep -F star_msgprobe_mi
           nm "$K" | grep -F IOExtensiblePaniclog | head -3
           nm "$K" | grep -F _pac_register_annibale_images
           ! strings "$K" | grep -F iPhone10,3

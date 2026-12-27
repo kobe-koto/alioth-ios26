@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Add an opt-in lsd target to star_msgprobe in a star-ios26-port tree.
+"""Add opt-in lsd and MobileInstallation-helper-prefix targets.
 
-The diagnostic remains read-only. lsd is sampled only when the kernel is booted
-with star_msgprobe=1 star_msgprobe_lsd=1; ordinary probe boots keep the original
-three targets and log volume. Usage: alioth_msgprobe_lsd.py STAR_TREE
+The diagnostic remains read-only. lsd and the MobileInstallation helper are
+sampled only when their respective boot arguments are set; ordinary probe boots
+keep the original three targets and log volume. Usage: alioth_msgprobe_lsd.py STAR_TREE
 """
 from __future__ import annotations
 
@@ -33,26 +33,27 @@ def main() -> int:
         text,
         " *   star_msgprobe=1      enable (default off)\n *\n",
         " *   star_msgprobe=1      enable (default off)\n"
-        " *   star_msgprobe_lsd=1 include lsd in the target list (default off)\n *\n",
+        " *   star_msgprobe_lsd=1 include lsd in the target list (default off)\n"
+        " *   star_msgprobe_mi=1 include MobileInstallation helper (default off)\n *\n",
         "lsd boot argument documentation",
     )
     text = replace_once(
         text,
         "static int star_tdump_only = 0;",
-        "static int star_tdump_only = 0;\nstatic int star_msgprobe_lsd = 0;",
-        "lsd probe switch",
+        "static int star_tdump_only = 0;\nstatic int star_msgprobe_lsd = 0;\nstatic int star_msgprobe_mi = 0;",
+        "probe switches",
     )
     text = replace_once(
         text,
         '\t"launchd",\n};',
-        '\t"launchd",\n\t"lsd",\n};',
-        "lsd probe target",
+        '\t"launchd",\n\t"lsd",\n\t"com.apple.Mobile",\n};',
+        "lsd and MobileInstallation targets",
     )
     text = replace_once(
         text,
         "\t\tvoid *task;\n\t} found[3];",
-        "\t\tvoid *task;\n\t} found[4];",
-        "lsd target capacity",
+        "\t\tvoid *task;\n\t} found[5];",
+        "probe target capacity",
     )
     text = replace_once(
         text,
@@ -62,14 +63,17 @@ def main() -> int:
         "\t\t    sizeof(star_msgprobe_targets[0]); i++) {\n"
         "\t\t\tif (i == 3 && !star_msgprobe_lsd) {\n"
         "\t\t\t\tcontinue;\n"
+        "\t\t\t}\n"
+        "\t\t\tif (i == 4 && !star_msgprobe_mi) {\n"
+        "\t\t\t\tcontinue;\n"
         "\t\t\t}\n",
-        "lsd target opt-in",
+        "optional target gates",
     )
     text = replace_once(
         text,
         "\tuint32_t ask = 0;\n\tthread_t th;",
-        "\tuint32_t ask = 0;\n\tuint32_t lsd_ask = 0;\n\tthread_t th;",
-        "lsd boot argument storage",
+        "\tuint32_t ask = 0;\n\tuint32_t lsd_ask = 0;\n\tuint32_t mi_ask = 0;\n\tthread_t th;",
+        "target boot argument storage",
     )
     text = replace_once(
         text,
@@ -79,15 +83,21 @@ def main() -> int:
         "\t    sizeof(star_tdump_only));\n"
         "\t(void)PE_parse_boot_argn(\"star_msgprobe_lsd\", &lsd_ask,\n"
         "\t    sizeof(lsd_ask));\n"
-        "\tstar_msgprobe_lsd = lsd_ask != 0;\n",
-        "lsd boot argument",
+        "\tstar_msgprobe_lsd = lsd_ask != 0;\n"
+        "\t(void)PE_parse_boot_argn(\"star_msgprobe_mi\", &mi_ask,\n"
+        "\t    sizeof(mi_ask));\n"
+        "\tstar_msgprobe_mi = mi_ask != 0;\n",
+        "target boot arguments",
     )
 
     required = (
         '"lsd",',
-        "} found[4];",
+        '"com.apple.Mobile",',
+        "} found[5];",
         "if (i == 3 && !star_msgprobe_lsd)",
+        "if (i == 4 && !star_msgprobe_mi)",
         '"star_msgprobe_lsd"',
+        '"star_msgprobe_mi"',
     )
     missing = [needle for needle in required if needle not in text]
     if missing:

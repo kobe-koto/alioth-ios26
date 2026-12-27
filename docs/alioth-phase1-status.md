@@ -657,3 +657,172 @@ backup GPTs match the Phase 0 baseline. No partition was flashed or written.
   `64c9389200f110f24cf1772ca98cfa3b123897db17a302884801e63155a42624`),
   `run/gpt-before.txt`, `run/gpt-after.txt`, `run/shot120.raw`, and the six
   black screenshots.
+
+## Checkpoint: 2026-12-28 (run 21)
+
+Run 21 exercised the replacement libannibale-sbmetal-experiment.dylib on
+serial ecde2db4 for 600 seconds through the RAM loader. At return, ADB
+reported alioth, slot _a; both GPT checks still match the Phase 0 baseline.
+No persistent partition was written. The run used kernel SHA-256
+ca0a45ba497bb1511d1dc6817bed78b959ba1cf765f9dc572ed13e31ccc92a9c, md1
+062d3328cd1254ab0f921c50eb4e4b22609782b46f0275623a849f59c8bb8ecf, and
+payload 1ffedee77df2780b2a442a753d97e824a3cf33240f81331651ff6f59051e0ce2.
+The experiment dylib SHA-256 is
+bc80a5c38e4c2a82e3468b9219d15900c94db563c4ae17619926b7561c9fe026. GitHub
+Actions run 52153444451 built it for arm64e PAC00 with SDK 27.3 and minimum
+OS 26.6; the guest's strict signature check and Mach-O rehash check passed.
+
+- rwa_software=1 was present in the boot args. SpringBoard and backboardd
+  both selected and registered the experiment's softpipe backend. This
+  closes the backend-selection question for this image, but does not establish
+  a visible frame.
+- The 120-second screenshot is the loader screen. Screenshots from 165 through
+  600 seconds are 1080×2400 RGBA and all black, with SHA-256
+  0e3a4f25bc4ac4a36ae23edbb41cd7952417741160e77dbcd2f785bd81558b40. The
+  first two P34 samples found no non-black pixels in either the SpringBoard
+  surface or panel target.
+- BootUI again logged No explicit screen owner and Overlay pending or
+  already in place. SpringBoard logged geometry scheduled delay_s=45, but
+  the callback has no execution record. The capture still does not show
+  overlay removal or a visible SpringBoard frame, so owner/overlay handoff and
+  SpringBoard's main-thread progress remain open diagnostics, not proven root
+  causes.
+- No real touch was performed while the display was black. Run 21 evidence is
+  under /tmp/alioth-cyc/star-md21/, including the root, payload, complete
+  log, screenshots, and before/after GPT checks.
+
+## Checkpoint: 2026-12-28 (run 22)
+
+Run 22 tested the replacement libannibale-sbmetal-experiment.dylib on
+ecde2db4 for a 600-second RAM-loader observation. It returned to Android as
+alioth on slot _a; the before/after checks match for the boot slot and all
+six primary and backup GPTs. No persistent partition was written. Inputs
+passed verified.sha256: kernel ca0a45ba497bb1511d1dc6817bed78b959ba1cf765f9dc572ed13e31ccc92a9c,
+md1 9a89eae345e260fe65e65692adcb0e4ab46d65e2aeda87872800f5110cac0e26, and
+payload aae8e5939440f7c73d7463ed13a659599e3e0ac308644e4d5c7e4b32ba6d7f30.
+GitHub Actions run 52161054218 built the dylib for arm64e PAC00 with SDK
+27.3 and minimum OS 26.6; strict signature verification passed. Its SHA-256
+is 3511296a1818e5c182c7afc7a5c399d7988ab1c5a909889e11afffc88e3b0558.
+
+- The 120-second screenshot shows the Project Silicium loader. Screenshots
+  at 165 through 600 seconds are 1080×2400 RGBA, all black, and share SHA-256
+  0e3a4f25bc4ac4a36ae23edbb41cd7952417741160e77dbcd2f785bd81558b40.
+- SpringBoard and backboardd requested and registered the softpipe backend.
+  The log records SpringBoard global_async and global_after queue probes
+  with main=0, but no main_async or geometry callback execution record.
+  SpringBoard logged geometry scheduled at 45 seconds. BootUI again logged
+  No explicit screen owner and Overlay pending or already in place.
+  These records keep the owner/overlay handoff and main-thread progress open
+  as diagnostics; they do not establish a root cause.
+- The read-only thread dump repeatedly found SpringBoard PID 29 / TID 237 in
+  state 1 at wait address `0xfffffff5062b3100`, with PC `0x23f995ae8` and
+  slide `0xca8c000`. Symbolication places the wait in `___ulock_wait2`, with
+  callers through LaunchServices `_LSContextInitCommon`, database-context
+  setup, and `CCSModuleRepository` availability filtering/update. This is a
+  diagnostic wait stack; it does not identify the lock owner or prove the
+  cause of the black frame. The raw source is
+  `/home/koto/Projects/tmp/hakios-alioth-phase1-run22/run/log600.bin`.
+- No real touch was performed while the screen was black. Run evidence is
+  under /home/koto/Projects/tmp/hakios-alioth-phase1-run22/, including the
+  complete live log, screenshots, and before/after GPT checks.
+
+## Local iPhoneOS 27.3 SDK probe
+
+The SDK is installed at /opt/theos/sdks/iPhoneOS27.3.sdk. Its source is
+xybp888/iOS-SDKs tree
+43e1f116470b3ca6267ad7af112de061dc983eed; a recursive comparison against
+the staged source under /tmp/ios-sdk-27.3-local-test/ found no differences
+or broken symlinks. SDKSettings.json identifies iphoneos27.3, version
+27.3, with arm64 and arm64e support.
+
+A modules-enabled Theos Foundation smoke target built and linked locally for
+`TARGET=iphone:clang:27.3:26.6`, `ARCHS=arm64`. It used host Clang 23.1.7
+and a resource-directory shim: `_THEOS_TARGET_SWIFT_RESOURCE_DIR` must name
+a directory whose `clang` child resolves to `/usr/lib/clang/23` (the test
+used `/home/koto/Projects/tmp/hakios-alioth-phase1-run22/clang23-resource/clang`).
+The Mach-O artifact at
+`/home/koto/.cache/alioth-phase1-sdk-local-verify-3/smoke/.theos/obj/debug/arm64/sdk27headers`
+is arm64, has `LC_BUILD_VERSION` SDK 27.3 / minimum iOS 26.6, and has no
+`LC_CODE_SIGNATURE`. This confirms a local arm64 Theos build; it is not an
+arm64e or PAC00 result.
+
+This proves one local Theos arm64 build and link for this Foundation smoke
+target with the stated overrides. It does not establish general Theos
+compatibility or local arm64e link support. The default bundled Clang 13.0.0
+configuration rejects the SDK module-map requirement
+`found_incompatible_headers__check_search_paths`. System Clang 23.1.7 also
+failed when Theos supplied the wrong resource directory; the smoke target
+passed after the shim pointed Clang at the real Clang resource directory. A
+local arm64e compile completed, but local arm64e linking did not: system LLD
+23 reported an invalid relocation in `__DATA,__cfstring`, and Theos LLD 13
+rejected the SDK TAPI target `arm64e.x1-ios` and then crashed. The GitHub
+Actions Xcode 27.3 guest built and strictly verified the arm64e dylibs used in
+runs 21 and 22; those are the arm64e/signature proofs. The smoke source is
+under
+`/home/koto/Projects/tmp/hakios-alioth-phase1-run22/theos-sdk-smoke-headers/`.
+
+## Checkpoint: 2026-12-28 (run 23)
+
+Run 23 tested the same RAM-loader path on ADB serial `ecde2db4` for 600
+seconds. It returned to Android as `alioth`, slot `_a`; the before/after
+checks both report that the boot slot and all six primary and backup GPTs
+match. No persistent partition was written. The input hashes are recorded in
+`/home/koto/Projects/tmp/hakios-alioth-phase1-run23/verified.sha256`: kernel
+`ca0a45ba497bb1511d1dc6817bed78b959ba1cf765f9dc572ed13e31ccc92a9c`, md1
+`3d7aaae73716056b405acf3457499c634b243284a9021bbd1d2f8d42b378d487`, and
+payload `7749710dfd5081324f8ea5ecb86e293b482f2c03a88878452cdd66e83a16d4e5`.
+GitHub Actions run
+[52177500683](https://github.com/kobe-koto/alioth-ios26/actions/runs/52177500683)
+built the experiment dylib for arm64e PAC00 with SDK 27.3 and minimum iOS
+26.6; strict signature verification passed. The dylib SHA-256 is
+`242942f70224cd1ffe77d4de4c3f49416fdc0eb6c0c6e38e62e57f7574882f9e`.
+
+- The run-23 experiment explicitly skipped SpringBoard's `MTLAddDevice` call
+  and retained the baseline device. SpringBoard still logged global queue
+  callbacks at 0, 5, 50, and 90 seconds with `main=0`; neither the
+  `main_async` probe nor the scheduled geometry callback logged execution.
+  Backboardd still requested and adopted the softpipe device. Skipping
+  SpringBoard Metal registration therefore did not unblock its main queue.
+- Screenshots at 165, 180, 210, 240, 300, 360, 420, 480, 540, and 600
+  seconds are 1080×2400 RGBA frames with zero non-black pixels; all share
+  SHA-256
+  `0e3a4f25bc4ac4a36ae23edbb41cd7952417741160e77dbcd2f785bd81558b40`. The
+  120-second capture is the loader screen. No real touch was performed while
+  the display was black.
+- The read-only thread dumps still show SpringBoard PID 29 / TID 237 waiting
+  in the same backtrace shape as run 22, alongside TID 531 waiting on the
+  same address. This is consistent with the previously observed
+  `___ulock_wait2` / LaunchServices database-context path, but does not
+  identify the lock owner or establish the root cause.
+- The same probe saw lsd PID 65 / TID 943 burning CPU: the monitor reported
+  more than 50% over 180 seconds and 266.55 seconds of lifetime CPU by pass 8.
+  Pass 9 recorded that thread in the running state with a backtrace, but the
+  current evidence does not resolve its symbols or show that it owns
+  SpringBoard's waited-on lock.
+- Complete run evidence, including logs, screenshots, identity and GPT
+  results, is under
+  `/home/koto/Projects/tmp/hakios-alioth-phase1-run23/run/`. Phase 1 remains
+  unpassed: SpringBoard's main queue and a visible frame are still unverified.
+
+## Run-23 symbol review and run-24 diagnostic
+
+Review of the run-23 lsd samples against the local 23G90 symbols maps TID 943
+through MILaunchServicesDatabaseGatherer, MIBundle, and MIFileManager. This is
+a sampled call path, not evidence that lsd owns SpringBoard's waited-on lock
+or that the two processes are causally blocked on one another.
+
+The run-23 log also records memorystatus_perform_idle_demotion() timing out
+on stuck process 107 [com.apple.MobileInstallationHelp]. Earlier launchd
+records identify the service as com.apple.MobileInstallationHelperService.
+p_comm is limited by MAXCOMLEN=16, so run 24's opt-in com.apple.Mobile target
+matches that truncated process name. This target is a 16-character prefix and
+can also match other processes sharing it; the probe logs the matched target
+prefix. The idle-demotion warning alone does not connect this helper to the
+lsd or SpringBoard wait.
+
+Run 24 is a 180-second RAM-loader diagnostic with
+star_msgprobe=1 star_tdump=1 star_msgprobe_lsd=1 star_msgprobe_mi=1. It will
+collect SpringBoard, lsd, and MobileInstallation-helper thread dumps around
+the probe's 90- and 150-second passes, plus read-only screen captures and the
+before/after GPT checks. No touch is planned unless the screen is visibly
+rendering; no persistent partition is a write target.

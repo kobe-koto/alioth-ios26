@@ -72,7 +72,7 @@ python3 "$ROOT/tools/alioth_star_decls.py" "$SRC"
 # where PAC emulation traps come from: one sampled every 2^20 (pc, instruction, process)
 python3 "$ROOT/tools/alioth_pac_sample.py" "$SRC"
 
-# lsd thread sampling is opt-in at boot (star_msgprobe_lsd=1), so ordinary
+# lsd and MobileInstallation helper sampling are opt-in at boot, so ordinary
 # probe boots retain the original targets and log volume.
 python3 "$ROOT/tools/alioth_msgprobe_lsd.py" "$SRC"
 
