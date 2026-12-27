@@ -3,6 +3,9 @@ name: build-alioth-sbmetal-run21
 # Build the run-21 SpringBoard Metal diagnostic with Apple's iOS SDK and linker.
 # The artifact is a RAM-boot experiment input, not a flashable image.
 on:
+  push:
+    branches:
+      - codex/alioth-phase1-lsdprobe
   workflow_dispatch:
 
 permissions:
