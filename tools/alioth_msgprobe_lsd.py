@@ -46,7 +46,7 @@ def main() -> int:
     text = replace_once(
         text,
         '\t"launchd",\n};',
-        '\t"launchd",\n\t"lsd",\n\t"com.apple.Mobile",\n};',
+        '\t"launchd",\n\t"lsd",\n\t"com.apple.Mobil",\n};',
         "lsd and MobileInstallation targets",
     )
     text = replace_once(
@@ -92,7 +92,7 @@ def main() -> int:
 
     required = (
         '"lsd",',
-        '"com.apple.Mobile",',
+        '"com.apple.Mobil",',
         "} found[5];",
         "if (i == 3 && !star_msgprobe_lsd)",
         "if (i == 4 && !star_msgprobe_mi)",
