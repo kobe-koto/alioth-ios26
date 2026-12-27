@@ -1,0 +1,37 @@
+diff --git a/userland/src/inject/sb_metal_experiment.m b/userland/src/inject/sb_metal_experiment.m
+--- a/userland/src/inject/sb_metal_experiment.m
++++ b/userland/src/inject/sb_metal_experiment.m
+@@ -291,6 +291,6 @@ static void queue_probe(const char *queue, int after_s)
+     uint64_t tid = 0;
+     (void)pthread_threadid_np(NULL, &tid);
+-    fprintf(stderr, "sbmetal22: queue=%s after_s=%d pid=%d main=%d tid=%llu mach=%llu\n",
++    fprintf(stderr, "sbmetal23: queue=%s after_s=%d pid=%d main=%d tid=%llu mach=%llu\n",
+         queue, after_s, getpid(), pthread_main_np(), (unsigned long long)tid,
+         (unsigned long long)mach_absolute_time());
+ }
+@@ -323,6 +323,6 @@ static void load_baseline(const char *path)
+         fprintf(stderr,"sbmetal26: geometry scheduled delay_s=45\n");
+         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,45*NSEC_PER_SEC),dispatch_get_main_queue(),^{
+-            fprintf(stderr, "sbmetal22: geometry callback entered main=%d\n", pthread_main_np());
++            fprintf(stderr, "sbmetal23: geometry callback entered main=%d\n", pthread_main_np());
+             log_geometry();
+         });
+     }
+diff --git a/userland/src/inject/sb_metal_registration_sequence.inc b/userland/src/inject/sb_metal_registration_sequence.inc
+--- a/userland/src/inject/sb_metal_registration_sequence.inc
++++ b/userland/src/inject/sb_metal_registration_sequence.inc
+@@ -24,8 +24,12 @@ static void run_sequence(const char *process, const char *build, const char *flag)
+     if (!target) return;
+     if (target->switch_value) flag = target->switch_value;
+     if (build && !strcmp(build, "23G90") && flag && !strcmp(flag, "1")) {
+-        @try { attempt_registration(target->bundle); }
+-        @catch (NSException *exception) { registration_exception(exception); }
++        if (!strcmp(process, "SpringBoard")) {
++            say_line("sbmetal23: SpringBoard MTLAddDevice skipped; baseline retained\n");
++        } else {
++            @try { attempt_registration(target->bundle); }
++            @catch (NSException *exception) { registration_exception(exception); }
++        }
+     } else { registration_skipped(build, flag); }
+     {
+         char line[160];
