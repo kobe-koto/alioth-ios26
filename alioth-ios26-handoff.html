@@ -300,7 +300,8 @@
 
   <nav class="jump" aria-label="Sections">
     <a href="#brief">Brief</a>
-    <a href="#progress">Progress</a>
+    <a href="#progress">History</a>
+    <a href="#latest">Latest</a>
     <a href="#locked">Locked</a>
     <a href="#stop">Stop</a>
     <a href="#sources">Sources</a>
@@ -345,6 +346,27 @@ partition table unchanged.</pre>
     <li>现有 DSU 已用 <code>gsi_tool</code> 换掉并保持 disabled：<code>system_gsi</code> 15 GiB。两个文件各自就是一个填满文件的 APFS 容器：OS 9,758,048,256 字节，SystemOS cryptex 从逻辑偏移 9,758,048,256 起，5,261,754,368 字节。中间没有填充。没有 <code>fastboot</code>、没有改分区表、没有直接写分区，也没有启动。</li>
     <li>Alioth loader 不再把第一个容器拷进 RAM。两容器镜像上 <code>oem dsu load</code> 和 one-shot 会拒绝；<code>oem dsu volumes</code> 报告两个 NXSB 偏移，并在名字空闲时回报 <code>darwin alias ios_os, read only</code>。<code>ufs=2</code> 时把只读虚拟分区 <code>system_gsi</code>、<code>ios_os</code>、<code>ios_cryptex</code> 以及该 darwin 别名交给内核（不是 GPT 分区，也不是写目标），命令行放 <code>dsu_vol=</code>、<code>rootdev=ufs_ios_os</code> 和 <code>fbwidth=1125 fbheight=2436</code>。四次只读 <code>fastboot boot</code>：volumes/probe 仍 OKAY；第四次 <code>oem identity</code> 回报 <code>V57 V57AP iPhone18,3 t8150</code> 和 <code>chip 8150 board 08</code>。loader DT 不再报 iPhone10,3 / t8015 / chip-id 0x8015。GIC 相对寄存器与 k60pro 的 redwood 检测碰撞，所以不能单靠 GIC 打开 redwood 驱动；<code>/arm-io alioth=1</code> 和 chip-id 0x8150 是判别。随后都重启回 Android，DSU 仍 disabled，分区表与探针前一致。没有启动内核，没有挂载，没有 SpringBoard。overlay 内核已链接，尚未 <code>oem run</code>。</li>
   </ul>
+
+  <h2 id="latest">最新状态 · 2026-12-28</h2>
+  <div class="call warn">
+    <p><strong>Phase 1 仍未通过。</strong> md0/md1 已能启动 23G90 用户态，SpringBoard 和 backboardd 都会运行；run 19 的 180–1200 秒显示截图全是纯黑，因此还没有可见桌面。</p>
+  </div>
+  <ul>
+    <li><strong>启动安全性已验证。</strong> 继续使用 watchdog loader + <code>fastboot boot</code> / <code>oem run</code> 的 RAM 路径，不刷 boot 或 Darwin 分区。APSS watchdog 已实机验证：主机停止发送命令后约 134 秒自动回 Android；返回后 GPT 核对仍与基线一致。手机可能在实验期间无 USB，必须后台挂 <code>adb wait-for-device</code>，不能假定可以及时手动 reset。</li>
+    <li><strong>内核与用户态。</strong> 当前基线是 star-ios26-port 的 XNU 12377，加 lmi 的单指令 PAC 处理；md0/md1 采用 K90 recipe，loader 已把用户态拉起到 SpringBoard/backboardd。<code>pac_patch=15 budget=0</code> 会破坏 shared-cache，当前保守使用有界/延迟的 PAC 路径。</li>
+    <li><strong>触摸。</strong> 已把 Alioth 16.5 的 FocalTech 驱动移植到 star：运行时读到 FTS ID <code>0x5652</code>，SE4/QUP4、RPMh <code>ldoc10</code>/<code>ldoc1</code>、GPIO 33 reset 和 GPIO 39 IRQ 均完成初始化；一次 RAM boot 的日志显示 <code>input26-service</code> 注册并由 backboardd 获取主显示 digitizer。真实手指拖动尚未验证，因为目前没有可见桌面。</li>
+    <li><strong>软件合成。</strong> run 15 的 draw/commit/flush 已完成、<code>errors 0</code>、共观察到 7 次 framebuffer swap，但采样仍为黑。run 16 的临时无窗口 <code>triangle_app --layer</code> 在 IOSurface 和 <code>getBytes</code> 上逐像素验证了 2,740,500 个橙/蓝像素；这没有经过 SpringBoard 的窗口合成。run 17 和 run 18 的 backboardd display surface/panel 采样仍全黑；run 18 在 164.053 秒产生首个采样 swap，两个采样点均为 0 个非黑像素。</li>
+    <li><strong>PAC 仍是独立 blocker。</strong> 采样器在 backboardd 的 <code>retab</code> 及 <code>braa</code> 等热地址仍看到大量 <code>patchable=0</code> trap；<code>images: driver ...</code> 的 image-range 注册路径是否真正进入内核尚未确认。AIR 的 <code>__auth_stubs</code> 已改为 plain branch 并重新签名，但 run 15 仍有大量 trap。</li>
+    <li><strong>run 17–18 诊断。</strong> run 17 在 payload cmdline 加入 <code>touch_lat=1</code>；run 18 在相同内核和 md1 上再加入 <code>star_msgprobe=1 star_tdump=1</code>。SpringBoard 主线程在 run 18 的 pass 2–6 保持同一未符号化 wait site（tid 237，<code>pc 0x24bc39ae8</code>），这证明进程仍在运行，不能单独证明主队列或 UI 已完成。几何报告仍缺席。backboardd 记录 Apple Logo overlay、SpringBoard 成为 primary、<code>pendingCheckIn: YES</code> 和三次 <code>No explicit screen owner</code>；捕获窗口内没有 overlay removal，也没有 <code>boot overlay idle hold ended</code>。</li>
+    <li><strong>run 19 黑帧与安全。</strong> 在 169.721 秒的首个 swap 上，P34 对 1125×2436 SpringBoard surface 与 1080×2400 panel 分别采到 0/3969 和 0/4096 非黑像素。180–1200 秒的 16 张 1080×2400 RGBA 截图都是单值 <code>000000ff</code>，哈希为 <code>0e3a4f25bc4ac4a36ae23edbb41cd7952417741160e77dbcd2f785bd81558b40</code>。run 19 在 1200 秒后通过主机 fastboot RAM return 回到 Android <code>_a</code>；前后六块 GPT 都与 Phase 0 基线一致。<code>input26-service</code> 已注册并附着 digitizer，但真实手指拖动仍未验收。</li>
+    <li><strong>下一诊断。</strong> SpringBoard 主线程 TID 237 从 pass 2 起停在同一等待点（wait <code>0xfffffff625b6c6a0</code>、PC <code>0x244dc5ae8</code>，kernel slide <code>0x11ebc000</code>）。BootUI 添加 Apple Logo overlay、记录 SpringBoard 成为 system shell 后，三次提示 <code>No explicit screen owner</code>；没有捕获到 overlay removal。star 探针现增加默认关闭的 <code>star_msgprobe_lsd=1</code>，下一次 RAM boot 用它读取 lsd 线程状态，并与 BootUI / display-owner 时间对齐。</li>
+    <li><strong>当前结论。</strong> “用户态启动、主循环活动、独立软件 IOSurface 绘制正确”已确认；“SpringBoard 的内容进入显示 surface”仍未确认。必须先取得非黑 SpringBoard 像素，再做真实触摸验收。</li>
+  </ul>
+  <h3>下一步</h3>
+  <ol>
+    <li>构建带 opt-in lsd 采样的 star 内核，RAM boot 时打开 <code>star_msgprobe_lsd=1</code>，再把 lsd 等待线程、Apple Logo overlay 生命周期和 SpringBoard/backboardd display-owner 记录对齐。</li>
+    <li>获得非黑 SpringBoard 后，由用户做真实触摸拖动，再连续完成两次 RAM boot，并在每次前后核对 GPT、等待自动回 Android。</li>
+  </ol>
 
   <h2 id="locked">已经定下的决定</h2>
   <div class="scroll">

@@ -1,6 +1,6 @@
 # Alioth Phase 1 status
 
-**Phase 1 groundwork only. No SpringBoard, no kernel banner on screen, and no Phase 1 acceptance.**
+**Phase 1 has not passed.** SpringBoard now starts on the device, but the display remains black after the loader handoff; visible UI and real touch remain unverified.
 Phase 0 remains the only passed gate; its device-specific evidence is in
 [`alioth-phase0-probe.md`](alioth-phase0-probe.md).
 
@@ -480,3 +480,145 @@ backboardd's Metal cannot allocate its BGRA framebuffer ("Mesa would not allocat
 ... the GPU driver would not allocate", "client-memory copy allocation failed"):
 K90's libannibalemetal expects a real Adreno 830 and the star kernel's GPU stub
 refuses. Not a Phase 1 pass. GPT unchanged; no flash.
+
+## Checkpoint: 2026-12-27 (runs 15–18)
+
+All four runs used the RAM loader path. The test phone was addressed as ADB
+serial `ecde2db4`; before and after run 18 it reported `alioth`, slot `_a`,
+and all six primary/backup GPTs matched
+[`alioth-phase0-verified/gpt-baseline.txt`](../alioth-phase0-verified/gpt-baseline.txt).
+No boot or Darwin partition was flashed.
+
+- Run 15 produced three 10,368,000-byte screenshots, all pixel-black. The
+  backboardd/AIR path completed draw, commit, and flush with zero errors and
+  seven observed framebuffer swaps, but no sampled surface or panel pixel was
+  non-black. This established that completed software work did not mean a
+  visible frame.
+- Run 16 kept the same XNU kernel and added `triangle_app --layer` in the
+  temporary ramdisk. The triangle rendered two frames with zero errors and all
+  2,740,500 IOSurface pixels matched the expected colors on both direct readback
+  and the driver's `getBytes`. Its CAMetalLayer had no UIKit window or scene, so
+  this did not prove compositor presentation. Run 16's `cmdline` did not contain
+  `touch_lat=1`; neither the sb26 stall watcher nor the Metal experiment's
+  run-loop timing observer was enabled. Their missing logs are not evidence
+  that SpringBoard was blocked. The separate post-baseline geometry message was
+  also absent.
+- Run 17 changed only the payload cmdline by adding `touch_lat=1`; XNU and md1
+  hashes stayed identical to run 16. The booted kernel `cmdline:` and launchd
+  `boot-args` both contained the switch, and SpringBoard loaded the same 23G90
+  sb26 UUID (`02c1e7d1-6ecd-3bf6-86f6-89186f303179`). The stall watcher reported
+  installation and the Metal main-loop observer emitted repeated `tl: a`
+  records. One long turn lasted about 7.70 seconds near the first-frame period;
+  later records show the loop continued to wake. This rules out “no observer
+  log because the argument was missing” but does not by itself identify the
+  display failure.
+- At the first two instrumented swaps, run 17 sampled zero non-black pixels in
+  both backboardd's 1125×2436 surface and its 1080×2400 panel target. `P34`
+  found no later swap samples in the captured interval. Loader screenshots at
+  180, 240, 300, and 360 seconds were each 10,368,000 bytes with one unique
+  pixel value (black); the 120-second image showed the loader's `XNULOADER`
+  text and Project Silicium `Si` pattern, not an Apple Logo. The scheduled
+  `sbmetal26: geometry` line never
+  appeared despite `baseline load success`. backboardd logged the Apple Logo
+  underlay and overlay, then three `updateOverlay: No explicit screen owner`
+  messages after SpringBoard became primary; no overlay removal appeared in the
+  captured BootUI log. This makes display ownership/overlay handoff a focused
+  next diagnostic, while leaving open whether it is the root cause.
+- Run 18 kept the run-17 kernel and md1 (`kernel` SHA-256
+  `000df7bfc9cc28c3d84ee869d0825812c168c8128de26390c347128299e8d266`, `md1`
+  SHA-256 `79815e44c42ab3fa432ebff5422fbbc2f6a41a84d3d1a473c30a0f6a50c0441`)
+  and added only `star_msgprobe=1 star_tdump=1` to the payload cmdline. The
+  six read-only thread-dump passes show SpringBoard's main thread (tid 237)
+  changing from one thread at pass 1 to six or seven threads thereafter, but
+  passes 2–6 keep the same state-1 wait and the same unsymbolized backtrace
+  (`pc 0x24bc39ae8`, wait `0xfffffff7005ebfa0`). This proves a live process
+  with a stable wait site; it does not prove that SpringBoard's main queue or
+  UI startup has completed. backboardd likewise grew from one to 15–23
+  threads. The probe is read-only and its six passes were scheduled 90 seconds
+  after boot and 60 seconds apart.
+- Run 18's first sampled swap was at 164.053 seconds. Both `P34` surface and
+  panel samples on swaps 1 and 2 were completely black (0/3969 and 0/4096
+  non-black samples). Screenshots at 180, 240, 300, 360, and 420 seconds were
+  each 10,368,000 bytes, a single RGBA value (`000000ff`), and share SHA-256
+  `0e3a4f25bc4ac4a36ae23edbb41cd7952417741160e77dbcd2f785bd81558b40`. The
+  120-second loader frame is the non-black loader screen (SHA-256
+  `c5f3f388d1298e0cffdfd52e062593e6847786c5fc884f8a518f97c0090acedc`), not
+  SpringBoard.
+- Run 18's BootUI log records SpringBoard's system-shell connection and
+  `pendingCheckIn: YES`, `systemShellWillBootstrap`, and three
+  `updateOverlay: No explicit screen owner` messages. It contains no
+  `sb26: boot overlay idle hold ended` and no overlay-removal record; this is
+  evidence of an incomplete handoff, not proof that the handoff alone caused
+  the black frame. The run stayed in the loader's `running` state through
+  about 421 seconds, then the host used the RAM-loader fastboot return path;
+  it was not a watchdog-reset trial. Payload SHA-256 is
+  `44f085ea351fea940b5f26b24e17483eff9e496b94451cb24c9356e40863efa2`.
+- `input26-service` did register and backboardd acquired the main display
+  digitizer after about 64.46 seconds. That verifies service attachment only;
+  no real finger gesture was performed, so touch acceptance remains open. The
+  run-18 host return left Android on `_a`, and both GPT comparisons passed.
+
+Run 17 evidence is under `/tmp/alioth-cyc/star-md17/` (`kernel`, `md1.apfs`,
+`payload.bin`, `cmdline.txt`, `run.sh`, and `run/`). SHA-256: kernel
+`000df7bfc9cc28c3d84ee869d0825812c168c8128de26390c347128299e8d266`; md1
+`79815e44c42ab3fa432ebff5422f2bbc2f6a41a84d3d1a473c30a0f6a50c0441`; payload
+`bee4bc481e79bec3ee621d05055d39534076d811e6b71824f6a4ae5946ad9160`; 180/240/300/360 black screenshots share SHA-256
+`0e3a4f25bc4ac4a36ae23edbb41cd7952417741160e77dbcd2f785bd81558b40`.
+
+Run 18 evidence is under `/tmp/alioth-cyc/star-md18/` (`kernel`, `md1.apfs`,
+`payload.bin`, `cmdline.txt`, `run.sh`, and `run/`). Its six screenshot hashes
+and the thread/BootUI records above come from `run/final.bin` and the raw
+screenshots; both `gpt-before.txt` and `gpt-after.txt` report that the boot
+slot and all six primary/backup GPTs match.
+
+## Checkpoint: 2026-12-28 (run 19)
+
+Run 19 reused run 18's kernel, md1, and payload and ran the RAM loader for its
+full 1,200-second observation window. The device was still in the loader's
+`running` state at the limit; the host then issued the loader's fastboot reboot
+path. ADB returned serial `ecde2db4` as `alioth`, slot `_a`. Both pre- and
+post-run GPT checks report that the boot slot and all six primary/backup GPTs
+match the Phase 0 baseline. No persistent partition was flashed or written.
+
+- The payload is SHA-256
+  `44f085ea351fea940b5f26b24e17483eff9e496b94451cb24c9356e40863efa2`; the
+  kernel and md1 match run 18 (`000df7bfc9cc28c3d84ee869d0825812c168c8128de26390c347128299e8d266` and
+  `79815e44c42ab3fa432ebff5422fbbc2f6a41a84d3d1a473c30a0f6a50c0441`). The
+  120-second frame is the loader's XNULOADER / Project Silicium screen, not the
+  Apple Logo. The 16 later raw screenshots from 180 through 1,200 seconds are
+  each 10,368,000 bytes (1080×2400 RGBA); every one contains exactly 2,592,000
+  copies of `000000ff` and shares SHA-256
+  `0e3a4f25bc4ac4a36ae23edbb41cd7952417741160e77dbcd2f785bd81558b40`.
+- The first instrumented framebuffer swap was at 169.721 seconds. `P34` sampled
+  0/3969 non-black pixels from the 1125×2436 SpringBoard surface and 0/4096
+  from the 1080×2400 panel target on the first two swaps. No visible SpringBoard
+  frame was established.
+- The read-only probe again found SpringBoard PID 29 / TID 237. From pass 2
+  onward, the thread repeatedly reported state 1, wait address
+  `0xfffffff625b6c6a0`, PC `0x244dc5ae8`, and the same backtrace. The kernel
+  slide for this run is `0x11ebc000`; use that value for any symbolication.
+  This is a stable wait site, not proof that the UI finished bootstrapping.
+- BootUI logged the Apple Logo overlay being added and SpringBoard becoming the
+  system shell, followed by three `updateOverlay: No explicit screen owner`
+  messages and `Overlay pending or already in place`. No overlay-removal record
+  or `sb26: boot overlay idle hold ended` appeared in the captured log. This
+  keeps overlay/display-owner handoff as a live diagnostic, without proving it
+  caused the black frame.
+- Evidence is under `/tmp/alioth-cyc/star-md19/`. The run record includes
+  `run/host-run.log`, `run/final.bin`, `run/gpt-before.txt`, `run/gpt-after.txt`,
+  `run/shot120.raw`, and `run/shot180.raw` through `run/shot1200.raw`.
+
+To make the next diagnostic targeted, `tools/alioth_msgprobe_lsd.py` now adds
+an opt-in `lsd` target to the read-only star probe. It is selected only with
+`star_msgprobe=1 star_msgprobe_lsd=1`; ordinary probe boots keep the previous
+target set. The transform passed Python compilation, a fresh-source application
+test, and an idempotence check. The star build workflow now also checks for the
+boot-argument string in the linked kernel. This source change has not yet been
+built or run on the phone.
+
+Next build the opt-in lsd probe and run one RAM boot with
+`star_msgprobe_lsd=1`, then correlate its thread state with the captured
+BootUI overlay lifetime and SpringBoard/backboardd display-owner records. Keep
+draw/readback probes separate from UI-presentation evidence. Once a visible
+SpringBoard frame is established, perform a real finger drag, then complete two
+clean RAM boots with GPT checks before and after each.
