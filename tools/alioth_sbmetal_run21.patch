@@ -2,15 +2,29 @@ diff --git a/userland/src/inject/sb_metal_experiment.m b/userland/src/inject/sb_
 index a2e99c7..fdcde9c 100644
 --- a/userland/src/inject/sb_metal_experiment.m
 +++ b/userland/src/inject/sb_metal_experiment.m
-@@ -145,7 +145,11 @@ static id<MTLDevice> register_device(const char *path, BOOL software)
+@@ -145,7 +145,25 @@ static id<MTLDevice> register_device(const char *path, BOOL software)
  static void attempt_registration(const char *bundle_want)
  {
      if (!prepare_uncompressed_policy(bundle_want)) return;
 -    held_device=register_device("/annibale/lib/libannibalemetal.dylib",NO);
++    char args[1024] = "";
++    size_t size = sizeof(args) - 1;
++    const char *wanted = "rwa_software";
++    size_t length = strlen(wanted);
++    BOOL software = NO;
++    if (sysctlbyname("kern.bootargs", args, &size, NULL, 0) == 0) {
++        for (const char *at = strstr(args, wanted); at; at = strstr(at + 1, wanted)) {
++            size_t remaining = sizeof(args) - (size_t)(at - args);
++            if (remaining > length + 2 && (at == args || at[-1] == ' ') && at[length] == '=' && at[length + 1] == '1' &&
++                (at[length + 2] == ' ' || at[length + 2] == '\0')) {
++                software = YES;
++                break;
++            }
++        }
++    }
 +    const char *software_env = getenv("RWA_SOFTWARE");
-+    BOOL software = software_env && !strcmp(software_env, "1");
-+    fprintf(stderr, "sbmetal26: requested_backend=%s RWA_SOFTWARE=%s\n",
-+        software ? "softpipe" : "Adreno (TM) 830", software_env ?: "unset");
++    fprintf(stderr, "sbmetal26: requested_backend=%s bootarg_rwa_software=%d RWA_SOFTWARE=%s\n",
++        software ? "softpipe" : "Adreno (TM) 830", software, software_env ?: "unset");
 +    held_device=register_device("/annibale/lib/libannibalemetal.dylib",software);
      fprintf(stderr,"sbmetal26: registration completed device=%d\n",held_device!=nil);
  }
