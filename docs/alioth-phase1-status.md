@@ -608,17 +608,52 @@ match the Phase 0 baseline. No persistent partition was flashed or written.
   `run/host-run.log`, `run/final.bin`, `run/gpt-before.txt`, `run/gpt-after.txt`,
   `run/shot120.raw`, and `run/shot180.raw` through `run/shot1200.raw`.
 
-To make the next diagnostic targeted, `tools/alioth_msgprobe_lsd.py` now adds
-an opt-in `lsd` target to the read-only star probe. It is selected only with
-`star_msgprobe=1 star_msgprobe_lsd=1`; ordinary probe boots keep the previous
-target set. The transform passed Python compilation, a fresh-source application
-test, and an idempotence check. The star build workflow now also checks for the
-boot-argument string in the linked kernel. This source change has not yet been
-built or run on the phone.
-
-Next build the opt-in lsd probe and run one RAM boot with
-`star_msgprobe_lsd=1`, then correlate its thread state with the captured
-BootUI overlay lifetime and SpringBoard/backboardd display-owner records. Keep
-draw/readback probes separate from UI-presentation evidence. Once a visible
+Run 20 below built and exercised the opt-in `lsd` target in
+`tools/alioth_msgprobe_lsd.py`, selected with `star_msgprobe=1
+star_msgprobe_lsd=1`. The lsd sampling continued, but the screen stayed black.
+Next isolate the still-ambiguous presentation path using the BootUI owner and
+overlay records alongside the existing draw/readback probes. Once a visible
 SpringBoard frame is established, perform a real finger drag, then complete two
 clean RAM boots with GPT checks before and after each.
+
+## Checkpoint: 2026-12-28 (run 20)
+
+Run 20 used the CI-built lsd-probe kernel for a 600-second RAM-loader
+observation on serial `ecde2db4`. It was still in `running` state at 601 seconds;
+the host used the loader/fastboot recovery path and ADB returned as `alioth`,
+slot `_a`. Both GPT checks report that the boot slot and all six primary and
+backup GPTs match the Phase 0 baseline. No partition was flashed or written.
+
+- Build workflow run `52136164806` completed successfully at commit
+  `348cc8e20e04004b0340aadf1facbefa497dce1e`. The run 20 kernel SHA-256 is
+  `ca0a45ba497bb1511d1dc6817bed78b959ba1cf765f9dc572ed13e31ccc92a9c`; md1
+  matches the earlier run at
+  `79815e44c42ab3fa432ebff5422fbbc2f6a41a84d3d1a473c30a0f6a50c0441`; payload
+  SHA-256 is
+  `3d1a9226683c32d06e53b81f570f1a8b37d43a82ad3950da050ac6df80fbcff7`. The
+  linked kernel contains `V57AP`, `iPhone18,3`, `t8150`, and
+  `star_msgprobe_lsd`.
+- The 120-second screenshot is the Project Silicium loader screen. The six
+  screenshots from 180 through 600 seconds are each 10,368,000 bytes
+  (1080×2400 RGBA), entirely `000000ff`, and share SHA-256
+  `0e3a4f25bc4ac4a36ae23edbb41cd7952417741160e77dbcd2f785bd81558b40`. No
+  visible SpringBoard frame was established.
+- The read-only probe observed `lsd` PID 64 at 3 threads on pass 2, then 6–7
+  threads across passes 3–9. SpringBoard PID 29 and backboardd PID 37 remained
+  present in the samples. This establishes activity in the sampled processes,
+  not successful UI presentation.
+- backboardd started a 1125×2436 main display, connected SpringBoard as the
+  system shell, and attached the main display digitizer after about 80 seconds.
+  BootUI still logged `No explicit screen owner` three times and
+  `Overlay pending or already in place`; the capture has no overlay-removal
+  record. The final probe log contains repeated lsd denials to escape the CPU
+  monitor for a missing entitlement. These records are diagnostic evidence,
+  not proof that either condition caused the black frame.
+- The lsd-enabled probe does not satisfy the PAC pass criterion: the late log
+  continues to report `gate=1` with `pages=0/0` and repeated `traps` counters.
+  No real finger drag was attempted because the display never showed UI.
+- Evidence is under `/tmp/alioth-cyc/star-md20/`. The run record includes
+  `run/host-run.log`, `run/final.bin` (SHA-256
+  `64c9389200f110f24cf1772ca98cfa3b123897db17a302884801e63155a42624`),
+  `run/gpt-before.txt`, `run/gpt-after.txt`, `run/shot120.raw`, and the six
+  black screenshots.

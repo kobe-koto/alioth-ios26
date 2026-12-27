@@ -1,0 +1,44 @@
+diff --git a/userland/src/inject/sb_metal_experiment.m b/userland/src/inject/sb_metal_experiment.m
+index a2e99c7..fdcde9c 100644
+--- a/userland/src/inject/sb_metal_experiment.m
++++ b/userland/src/inject/sb_metal_experiment.m
+@@ -145,7 +145,11 @@ static id<MTLDevice> register_device(const char *path, BOOL software)
+ static void attempt_registration(const char *bundle_want)
+ {
+     if (!prepare_uncompressed_policy(bundle_want)) return;
+-    held_device=register_device("/annibale/lib/libannibalemetal.dylib",NO);
++    const char *software_env = getenv("RWA_SOFTWARE");
++    BOOL software = software_env && !strcmp(software_env, "1");
++    fprintf(stderr, "sbmetal26: requested_backend=%s RWA_SOFTWARE=%s\n",
++        software ? "softpipe" : "Adreno (TM) 830", software_env ?: "unset");
++    held_device=register_device("/annibale/lib/libannibalemetal.dylib",software);
+     fprintf(stderr,"sbmetal26: registration completed device=%d\n",held_device!=nil);
+ }
+ static void registration_exception(NSException *e)
+@@ -160,11 +164,14 @@ static void log_geometry(void)
+ {
+     @autoreleasepool {
+         /* SpringBoard also owns legacy windows; these public getters do not request layout. */
++        fprintf(stderr,"sbmetal26: geometry begin\n");
+ #pragma clang diagnostic push
+ #pragma clang diagnostic ignored "-Wdeprecated-declarations"
+         UIScreen *screen=[UIScreen mainScreen];
++        fprintf(stderr,"sbmetal26: geometry screen ready=%d\n",screen!=nil);
+         NSArray<UIWindow *> *windows=[UIApplication sharedApplication].windows;
+ #pragma clang diagnostic pop
++        fprintf(stderr,"sbmetal26: geometry windows ready count=%lu\n",(unsigned long)windows.count);
+         CGRect b=screen.bounds, n=screen.nativeBounds;
+         fprintf(stderr,"sbmetal26: geometry screen bounds=%g,%g,%g,%g native=%g,%g,%g,%g scale=%g windows=%lu\n",
+             b.origin.x,b.origin.y,b.size.width,b.size.height,n.origin.x,n.origin.y,n.size.width,n.size.height,screen.scale,(unsigned long)windows.count);
+@@ -274,7 +281,10 @@ static void load_baseline(const char *path)
+     fprintf(stderr,"sbmetal26: baseline load begin\n");
+     baseline_handle=dlopen(path,RTLD_NOW|RTLD_LOCAL);
+     fprintf(stderr,"sbmetal26: baseline load %s%s\n",baseline_handle?"success":"failed: ",baseline_handle?"":dlerror());
+-    if (baseline_handle) dispatch_after(dispatch_time(DISPATCH_TIME_NOW,45*NSEC_PER_SEC),dispatch_get_main_queue(),^{ log_geometry(); });
++    if (baseline_handle) {
++        fprintf(stderr,"sbmetal26: geometry scheduled delay_s=45\n");
++        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,45*NSEC_PER_SEC),dispatch_get_main_queue(),^{ log_geometry(); });
++    }
+ }
+ #include "sb_metal_registration_sequence.inc"
+ __attribute__((constructor)) static void install(void)

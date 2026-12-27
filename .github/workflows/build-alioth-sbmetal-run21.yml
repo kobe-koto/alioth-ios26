@@ -1,0 +1,76 @@
+name: build-alioth-sbmetal-run21
+
+# Build the run-21 SpringBoard Metal diagnostic with Apple's iOS SDK and linker.
+# The artifact is a RAM-boot experiment input, not a flashable image.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Alioth overlay
+        uses: actions/checkout@v4
+        with:
+          path: alioth
+
+      - name: Checkout pinned userland source
+        uses: actions/checkout@v4
+        with:
+          repository: anarhiangoodman/hackios-xnu-userland
+          ref: d2b9ab37b490637f56324c19242b09f3fca2c081
+          path: ul
+
+      - name: Show Xcode toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk iphoneos -find clang
+
+      - name: Apply run-21 diagnostic patch
+        run: |
+          cd ul
+          git apply ../alioth/tools/alioth_sbmetal_run21.patch
+          git diff --check
+          grep -F 'requested_backend=%s RWA_SOFTWARE=%s' userland/src/inject/sb_metal_experiment.m
+          grep -F 'geometry scheduled delay_s=45' userland/src/inject/sb_metal_experiment.m
+
+      - name: Build and verify PAC00 dylib
+        working-directory: ul/userland
+        run: |
+          set -euo pipefail
+          python3 compile_targets.py --target libannibale-sbmetal-experiment.dylib --force --verbose
+          DYL=obj/libannibale-sbmetal-experiment.dylib
+          test -s "$DYL"
+          file "$DYL"
+          lipo -archs "$DYL"
+          otool -hv "$DYL"
+          test "$(otool -D "$DYL" | tail -n 1)" = '/annibale/lib/libannibale-sbmetal-experiment.dylib'
+          vtool -show-build "$DYL"
+          otool -L "$DYL"
+          codesign --verify --strict "$DYL"
+          codesign --display --verbose=2 "$DYL" 2>&1 | tee obj/signature.txt
+          python3 - "$DYL" <<'PY'
+          import pathlib, struct, sys
+          path = pathlib.Path(sys.argv[1])
+          magic, cputype, cpusubtype = struct.unpack_from('<III', path.read_bytes())
+          assert magic == 0xfeedfacf, hex(magic)
+          assert cputype == 0x0100000c, hex(cputype)
+          assert cpusubtype == 0x80000002, hex(cpusubtype)
+          print(f'MACHO_PAC00_PASS cputype=0x{cputype:08x} cpusubtype=0x{cpusubtype:08x}')
+          PY
+          shasum -a 256 "$DYL"
+
+      - name: Upload run-21 dylib and evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: alioth-sbmetal-run21
+          if-no-files-found: error
+          path: |
+            ul/userland/obj/libannibale-sbmetal-experiment.dylib
+            ul/userland/obj/signature.txt
