@@ -71,6 +71,17 @@ def main() -> int:
     )
     text = replace_once(
         text,
+        "\t\t\tif (strncmp(p->p_comm, star_msgprobe_targets[i],\n"
+        "\t\t\t    MAXCOMLEN) == 0) {\n",
+        "\t\t\t/* p_comm may be shorter than MAXCOMLEN even when the\n"
+        "\t\t\t * launchd label has a longer suffix; compare the requested\n"
+        "\t\t\t * diagnostic prefix only. */\n"
+        "\t\t\tif (strncmp(p->p_comm, star_msgprobe_targets[i],\n"
+        "\t\t\t    strlen(star_msgprobe_targets[i])) == 0) {\n",
+        "target prefix matching",
+    )
+    text = replace_once(
+        text,
         "\tuint32_t ask = 0;\n\tthread_t th;",
         "\tuint32_t ask = 0;\n\tuint32_t lsd_ask = 0;\n\tuint32_t mi_ask = 0;\n\tthread_t th;",
         "target boot argument storage",
