@@ -826,3 +826,61 @@ collect SpringBoard, lsd, and MobileInstallation-helper thread dumps around
 the probe's 90- and 150-second passes, plus read-only screen captures and the
 before/after GPT checks. No touch is planned unless the screen is visibly
 rendering; no persistent partition is a write target.
+
+## Checkpoint: 2026-12-28 (runs 25–27)
+
+Runs 25–27 continued the read-only RAM-loader path on ADB serial `ecde2db4`
+with `star_msgprobe=1 star_tdump=1 star_msgprobe_lsd=1 star_msgprobe_mi=1`.
+Each run observed the loader for 360 seconds, did not touch the black display,
+and returned to Android as `alioth` on slot `_a`. The before/after checks for
+each run report that the boot slot and all six primary and backup GPTs match
+the Phase 0 baseline. No persistent partition was flashed or written.
+
+- Run 25 used GitHub Actions build [52184207478](https://github.com/kobe-koto/alioth-ios26/actions/runs/52184207478) at commit `36a9651b8091a6d34c80ebb6377ea27df39c8620`. Its inputs are kernel
+  `898aa7e8a4da1af4c7daf94437294963cf89119b62c7d30770c7e6da9cd5d3a3`, md1
+  `3d7aaae73716056b405acf3457499c634b243284a9021bbd1d2f8d42b378d487`, and
+  payload `c0e9077d67b3ba9ff37abbb99618757da5b5523ed31719c054106abeef0ab17f`.
+  The helper loaded and memorystatus later reported
+  `com.apple.MobileInstallationHelp` as stuck, but no
+  `StarMsgProbe: === com.apple.Mobil ===` target section appeared.
+- Run 26 used build [52187643932](https://github.com/kobe-koto/alioth-ios26/actions/runs/52187643932) at commit `73a276d2f342f156b2129a8d3a63393bc0fff8aa`. Its kernel is
+  `17cccab38256f96b90d6e44f8c9072f48e763bb79cbc9e8987e6d1327e18752f`; md1
+  and payload are unchanged from run 25. The MobileInstallation target was
+  shortened to the 15-character `p_comm` prefix `com.apple.Mobil`; the helper
+  still loaded and was later marked stuck, but no helper probe section appeared.
+  The sampled targets remained live: pass 2 saw `lsd=3`, `backboardd=22`,
+  `SpringBoard=8`, `launchd=4`; later passes saw the same processes with
+  changing thread counts.
+- Run 27 used build [52190275103](https://github.com/kobe-koto/alioth-ios26/actions/runs/52190275103) at commit `81e719fcb8cc43199abba8c03e17ceda38a9e8a9`, kernel
+  `5417737a05e8c777f1074fdc6b2fdfd32ac5056370a22024777d56f5029de25c`, md1
+  `3d7aaae73716056b405acf3457499c634b243284a9021bbd1d2f8d42b378d487`, and
+  payload `c0e9077d67b3ba9ff37abbb99618757da5b5523ed31719c054106abeef0ab17f`.
+  The kernel changed the comparison to the requested prefix length. The log
+  shows the helper image load and
+  `memorystatus_perform_idle_demotion() timed out stuck process 106
+  [com.apple.MobileInstallationHelp], moving to idle band`, but still has zero
+  `StarMsgProbe: === com.apple.Mobil ===` sections. Pass 5 sampled
+  `lsd=6`, `backboardd=16`, `SpringBoard=7`, and `launchd=5`.
+
+All three runs captured a 10,368,000-byte loader frame at 120 seconds
+(SHA-256 `48977aa136a94fe34be9f7be38d5379976e168af51412751caf468e7d3cfad56`)
+and entirely black 1080×2400 RGBA frames from 165 through 360 seconds
+(SHA-256 `0e3a4f25bc4ac4a36ae23edbb41cd7952417741160e77dbcd2f785bd81558b40`).
+The helper was therefore observed loading and being classified as stuck, but
+its thread dump and wait-port ownership remain uncollected. SpringBoard's main
+queue and a visible frame remain unverified, so Phase 1 is still not passed.
+
+Complete evidence is under
+`/home/koto/Projects/tmp/hakios-alioth-phase1-run25/run/`,
+`/home/koto/Projects/tmp/hakios-alioth-phase1-run26/run/`, and
+`/home/koto/Projects/tmp/hakios-alioth-phase1-run27/run/`; each directory
+contains the live/final logs, raw screenshots, identity, and before/after GPT
+results.
+
+Run 28's first build from commit `16de0321d649d7a88f5d7083914d50956f1c746c`
+(build [52193062025](https://github.com/kobe-koto/alioth-ios26/actions/runs/52193062025))
+failed during `Build XNU`: the new fallback called the undeclared C library
+function `strstr`; XNU exposes the bounded `strnstr` instead. No kernel from
+that build was used and no device boot started. The source has since been
+corrected to use `strnstr(exec_image, "MobileInstallation", sizeof(exec_image))`;
+a replacement build is required before run 28 can begin.
