@@ -57,6 +57,25 @@ def main() -> int:
     )
     text = replace_once(
         text,
+        "\tint nfound = 0;\n\n\t/* Snapshot comm + task under the list lock, do the heavy work after. */",
+        "\tint nfound = 0;\n"
+        "\tvoid *exec_scan[256];\n"
+        "\tint nexec_scan = 0;\n\n"
+        "\t/* Snapshot comm + task under the list lock, do the heavy work after. */",
+        "exec-image scan storage",
+    )
+    text = replace_once(
+        text,
+        "\tLIST_FOREACH(p, &allproc, p_list) {\n",
+        "\tLIST_FOREACH(p, &allproc, p_list) {\n"
+        "\t\tif (nexec_scan < (int)(sizeof(exec_scan) /\n"
+        "\t\t    sizeof(exec_scan[0]))) {\n"
+        "\t\t\texec_scan[nexec_scan++] = proc_task(p);\n"
+        "\t\t}\n",
+        "exec-image task snapshot",
+    )
+    text = replace_once(
+        text,
         "\t\tfor (unsigned i = 0; i < sizeof(star_msgprobe_targets) /\n"
         "\t\t    sizeof(star_msgprobe_targets[0]); i++) {\n",
         "\t\tfor (unsigned i = 0; i < sizeof(star_msgprobe_targets) /\n"
@@ -79,6 +98,46 @@ def main() -> int:
         "\t\t\tif (strncmp(p->p_comm, star_msgprobe_targets[i],\n"
         "\t\t\t    strlen(star_msgprobe_targets[i])) == 0) {\n",
         "target prefix matching",
+    )
+    text = replace_once(
+        text,
+        "\tproc_list_unlock();\n\n\tfor (int i = 0; i < nfound; i++) {",
+        "\tproc_list_unlock();\n\n"
+        "\t/* Some XPC services keep xpcproxy in p_comm after exec. Resolve\n"
+        "\t * those snapshots by exec image outside proc_list_lock, then add\n"
+        "\t * only the MobileInstallation image to the read-only probe. */\n"
+        "\tif (star_msgprobe_mi && nfound < (int)(sizeof(found) /\n"
+        "\t    sizeof(found[0]))) {\n"
+        "\t\tfor (int j = 0; j < nexec_scan && nfound <\n"
+        "\t\t    (int)(sizeof(found) / sizeof(found[0])); j++) {\n"
+        "\t\t\tchar exec_image[64];\n"
+        "\t\t\tint duplicate = 0;\n"
+        "\t\t\texec_image[0] = '\\0';\n"
+        "\t\t\tif (exec_scan[j] == NULL) {\n"
+        "\t\t\t\tcontinue;\n"
+        "\t\t\t}\n"
+        "\t\t\t(void)annibale_task_exec_image(exec_scan[j], exec_image,\n"
+        "\t\t\t    sizeof(exec_image));\n"
+        "\t\t\tif (strstr(exec_image, \"MobileInstallation\") == NULL) {\n"
+        "\t\t\t\tcontinue;\n"
+        "\t\t\t}\n"
+        "\t\t\tfor (int k = 0; k < nfound; k++) {\n"
+        "\t\t\t\tif (found[k].task == exec_scan[j]) {\n"
+        "\t\t\t\t\tduplicate = 1;\n"
+        "\t\t\t\t\tbreak;\n"
+        "\t\t\t\t}\n"
+        "\t\t\t}\n"
+        "\t\t\tif (duplicate) {\n"
+        "\t\t\t\tcontinue;\n"
+        "\t\t\t}\n"
+        "\t\t\tfound[nfound].comm = star_msgprobe_targets[4];\n"
+        "\t\t\tfound[nfound].task = exec_scan[j];\n"
+        "\t\t\tIOLog(\"StarMsgProbe: MobileInstallation exec fallback image=%s\",\n"
+        "\t\t\t    exec_image);\n"
+        "\t\t\tnfound++;\n"
+        "\t\t}\n"
+        "\t}\n\n\tfor (int i = 0; i < nfound; i++) {",
+        "MobileInstallation exec-image fallback",
     )
     text = replace_once(
         text,
@@ -109,6 +168,7 @@ def main() -> int:
         "if (i == 4 && !star_msgprobe_mi)",
         '"star_msgprobe_lsd"',
         '"star_msgprobe_mi"',
+        "MobileInstallation exec fallback image=%s",
     )
     missing = [needle for needle in required if needle not in text]
     if missing:
