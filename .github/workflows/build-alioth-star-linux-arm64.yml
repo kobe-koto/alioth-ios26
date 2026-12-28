@@ -1,0 +1,80 @@
+name: build-alioth-star-linux-arm64
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 360
+    steps:
+      - name: Checkout Alioth overlay
+        uses: actions/checkout@v4
+        with:
+          path: alioth
+
+      - name: Checkout star-ios26-port
+        uses: actions/checkout@v4
+        with:
+          repository: g11930/star-ios26-port
+          ref: 00d0a2263f591525f30a85369faf00b423bb5a84
+          path: star
+
+      - name: Checkout upstream XNU 12377.121.6
+        uses: actions/checkout@v4
+        with:
+          repository: apple-oss-distributions/xnu
+          ref: xnu-12377.121.6
+          path: upstream
+
+      - name: Checkout LMI port
+        uses: actions/checkout@v4
+        with:
+          repository: luuu20309/k30pro-ios26-port
+          ref: 9020f21808e24717cfff3506981632241d4b81c6
+          path: lmi
+
+      - name: Checkout k60pro dependency scripts
+        uses: actions/checkout@v4
+        with:
+          repository: 1527183723/k60pro-ios26-adaptation
+          ref: c4ab3613050480c916f6fc2dbc209e3cfbccf934
+          path: k60pro
+
+      - name: Checkout Alioth iOS 16.5 touch port
+        uses: actions/checkout@v4
+        with:
+          repository: xiongnemo/hakios-alioth
+          ref: 24cdce2f80996579ead700c06973728856006bb9
+          path: alioth16
+
+      - name: Build XNU in the Xcode 27.3 guest
+        id: guest
+        uses: owngoal-dev/xcodebuild-linux-action-arm64@73eb01e3deb20fc56510904eca9ccbc0e9b2fc35
+        with:
+          toolchain-tag: toolchain-xcode-27.3
+          toolchain-asset: xcode-27.3-trimmed.tar.zst
+          toolchain-extras-asset: ""
+          enable-network: "true"
+          timeout: "10800"
+          command: bash /work/workspace/alioth/tools/alioth_star_guest_build.sh /work/workspace
+
+      - name: Upload kernel
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xnu-star-alioth
+          if-no-files-found: warn
+          path: star/BUILD/obj/DEVELOPMENT_ARM64_BCM2837/mach.development.bcm2837
+
+      - name: Unmount guest workspace
+        if: always()
+        env:
+          CLEANUP: ${{ steps.guest.outputs.cleanup }}
+        run: |
+          if [ -n "$CLEANUP" ]; then
+            bash "$CLEANUP"
+          fi
