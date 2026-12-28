@@ -14,6 +14,11 @@ export XNU26_SRC="$STAR"
 export XNU26_DEPS="$K60/xnu-deps/26"
 
 mkdir -p "$TOOLS/bin" "$SRC"
+cat >"$TOOLS/bin/nproc" <<'EOF'
+#!/bin/sh
+sysctl -n hw.ncpu
+EOF
+chmod +x "$TOOLS/bin/nproc"
 
 if ! command -v gmake >/dev/null 2>&1; then
 	if make --version 2>/dev/null | grep -q 'GNU Make'; then
