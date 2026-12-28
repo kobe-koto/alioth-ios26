@@ -1,0 +1,9 @@
+Package: org.codex.sdk27chain
+Name: iPhoneOS 27.3 local SDK chain probe
+Version: 1.0.0
+Architecture: iphoneos-arm64e
+Description: Theos build validation probe for the iPhoneOS 27.3 SDK
+Maintainer: Alioth Phase 1 validation
+Author: Alioth Phase 1 validation
+Section: Development
+Priority: optional

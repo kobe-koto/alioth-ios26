@@ -1,0 +1,51 @@
+name: verify-ios-sdk-27.3-theos
+
+on:
+  workflow_dispatch:
+
+jobs:
+  arm64e-theos-smoke:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - name: Checkout Alioth validation project
+        uses: actions/checkout@v4
+        with:
+          path: alioth
+
+      - name: Checkout iPhoneOS 27.3 SDK source
+        uses: actions/checkout@v4
+        with:
+          repository: xybp888/iOS-SDKs
+          ref: e006ed40fc54e646622695c057bf430cc4babd57
+          path: sdk-source
+          sparse-checkout: iPhoneOS27.3.sdk
+          sparse-checkout-cone-mode: true
+
+      - name: Install Theos
+        run: |
+          git clone --depth=1 --recursive https://github.com/theos/theos.git "$RUNNER_TEMP/theos"
+          mkdir -p "$RUNNER_TEMP/theos/sdks"
+          cp -R "$GITHUB_WORKSPACE/sdk-source/iPhoneOS27.3.sdk" "$RUNNER_TEMP/theos/sdks/"
+          /usr/bin/python3 -c 'import json, os, pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"])/"theos/sdks/iPhoneOS27.3.sdk/SDKSettings.json"; print("SDKSettings Version:", json.loads(p.read_text())["Version"])'
+
+      - name: Build arm64e tweak against iPhoneOS 27.3
+        working-directory: alioth/tests/ios-sdk-27.3-theos
+        run: |
+          export THEOS="$RUNNER_TEMP/theos"
+          set -o pipefail
+          make clean all ARCHS=arm64e TARGET_CODESIGN= 2>&1 | tee theos-sdk27-build.log
+          file .theos/obj/debug/arm64e/sdk27chain.dylib
+          otool -hv .theos/obj/debug/arm64e/sdk27chain.dylib
+          otool -l .theos/obj/debug/arm64e/sdk27chain.dylib | grep -A 5 LC_BUILD_VERSION
+
+      - name: Upload arm64e build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-sdk-27.3-theos-arm64e
+          path: |
+            alioth/tests/ios-sdk-27.3-theos/theos-sdk27-build.log
+            alioth/tests/ios-sdk-27.3-theos/.theos/obj/debug/arm64e/sdk27chain.dylib
+          if-no-files-found: warn
+          retention-days: 7
