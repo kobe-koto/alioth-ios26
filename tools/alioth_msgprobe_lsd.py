@@ -64,6 +64,10 @@ def main() -> int:
         "\t\tpid_t pid;\n"
         "\t} exec_scan[256];\n"
         "\tint nexec_scan = 0;\n\n"
+        "\tint exec_scan_enabled = 0;\n"
+        "\texec_scan_enabled = star_msgprobe_lsd || star_msgprobe_mi;\n"
+        "\tIOLog(\"StarMsgProbe: state lsd=%d mi=%d exec=%d\",\n"
+        "\t    star_msgprobe_lsd, star_msgprobe_mi, exec_scan_enabled);\n\n"
         "\t/* Snapshot comm + task under the list lock, do the heavy work after. */",
         "exec-image scan storage",
     )
@@ -113,7 +117,7 @@ def main() -> int:
         "\t * only the MobileInstallation image to the read-only probe. Keep\n"
         "\t * the one bounded pass diagnostic: it records whether the task is\n"
         "\t * present and what annibale_task_exec_image actually returned. */\n"
-        "\tif (star_msgprobe_mi) {\n"
+        "\tif (exec_scan_enabled) {\n"
         "\t\tint exec_named = 0;\n"
         "\t\tint exec_empty = 0;\n"
         "\t\tint exec_mobile = 0;\n"
@@ -234,6 +238,8 @@ def main() -> int:
         '"star_msgprobe_lsd"',
         '"star_msgprobe_mi"',
         "MobileInstallation exec fallback pid=%d comm=%s image=%s",
+        "StarMsgProbe: state lsd=%d mi=%d exec=%d",
+        "exec_scan_enabled",
     )
     missing = [needle for needle in required if needle not in text]
     if missing:
