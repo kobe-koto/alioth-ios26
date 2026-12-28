@@ -78,6 +78,6 @@ strings "$K" | grep -F V57AP
 strings "$K" | grep -F iPhone18,3
 strings "$K" | grep -F t8150
 strings "$K" | grep -F star_msgprobe_ulock
-nm "$K" | grep -F IOExtensiblePaniclog | head -3
+nm "$K" | grep -F IOExtensiblePaniclog | sed -n '1,3p'
 nm "$K" | grep -F _pac_register_annibale_images
 ! strings "$K" | grep -F iPhone10,3
