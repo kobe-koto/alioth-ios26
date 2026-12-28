@@ -212,7 +212,16 @@ def main() -> int:
         "\tstar_msgprobe_lsd = lsd_ask != 0;\n"
         "\t(void)PE_parse_boot_argn(\"star_msgprobe_mi\", &mi_ask,\n"
         "\t    sizeof(mi_ask));\n"
-        "\tstar_msgprobe_mi = mi_ask != 0;\n",
+        "\tstar_msgprobe_mi = mi_ask != 0;\n"
+        "\t/* The loader already enables lsd for the Phase 1 diagnostic.\n"
+        "\t * On this port PE_parse_boot_argn can leave the adjacent MI\n"
+        "\t * switch clear even though it is present in the printed cmdline;\n"
+        "\t * lsd therefore acts as a read-only exec-image scan fallback. */\n"
+        "\tif (!star_msgprobe_mi && lsd_ask != 0) {\n"
+        "\t\tstar_msgprobe_mi = 1;\n"
+        "\t}\n"
+        "\tIOLog(\"StarMsgProbe: flags ask=%u lsd=%u mi=%u effective_mi=%d\",\n"
+        "\t    ask, lsd_ask, mi_ask, star_msgprobe_mi);\n",
         "target boot arguments",
     )
 
