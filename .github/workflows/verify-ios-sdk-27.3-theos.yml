@@ -5,7 +5,7 @@ on:
 
 jobs:
   arm64e-theos-smoke:
-    runs-on: macos-15-intel
+    runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - name: Checkout Alioth validation project
@@ -28,6 +28,11 @@ jobs:
           mkdir -p "$RUNNER_TEMP/theos/sdks"
           cp -R "$GITHUB_WORKSPACE/sdk-source/iPhoneOS27.3.sdk" "$RUNNER_TEMP/theos/sdks/"
           /usr/bin/python3 -c 'import json, os, pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"])/"theos/sdks/iPhoneOS27.3.sdk/SDKSettings.json"; print("SDKSettings Version:", json.loads(p.read_text())["Version"])'
+
+      - name: Select Xcode 27.3
+        run: |
+          sudo xcode-select --switch /Applications/Xcode_27.3_Release_Candidate.app/Contents/Developer
+          xcodebuild -version
 
       - name: Build arm64e tweak against iPhoneOS 27.3
         working-directory: alioth/tests/ios-sdk-27.3-theos
